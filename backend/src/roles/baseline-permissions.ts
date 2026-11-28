@@ -149,3 +149,30 @@ export const allAdminPermissionCodes = [
   ...withheldAdminPermissionCodes,
   ...cmsFirstTwentyPermissions,
 ] as const;
+
+/** Module 2 permission codes used by examination-management API guards. */
+export const examManagementPermissionCodes = [
+  "exam.taxonomy.read",
+  "exam.taxonomy.manage",
+  "exam.authority.manage",
+  "exam.catalogue.read",
+  "exam.catalogue.create",
+  "exam.catalogue.update",
+  "exam.catalogue.archive",
+  "exam.cycle.read",
+  "exam.cycle.manage",
+  "exam.eligibility.read",
+  "exam.eligibility.manage",
+  "exam.events.manage",
+  "exam.salary.manage",
+  "exam.cutoff.manage",
+  "exam.pattern.manage",
+  "exam.syllabus.manage",
+  "exam.documents.manage",
+  "exam.faq.manage",
+  "exam.import",
+  "exam.review",
+  "exam.verify",
+  "exam.publish",
+  "exam.unpublish",
+] as const;

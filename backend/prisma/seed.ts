@@ -22,7 +22,12 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { configurationCatalogue, initialFeatureFlags } from "../src/platform/configuration-catalogue";
-import { platformRoleCodes, baselineAdminPermissionCodes, allAdminPermissionCodes } from "../src/roles/baseline-permissions";
+import {
+  platformRoleCodes,
+  baselineAdminPermissionCodes,
+  allAdminPermissionCodes,
+  examManagementPermissionCodes,
+} from "../src/roles/baseline-permissions";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required to seed the identity catalogue");
@@ -67,6 +72,33 @@ const permissionNames: Record<string, string> = {
   // Feature flags (D5)
   "admin.feature_flags.view": "View feature flags",
   "admin.feature_flags.update": "Update feature flags",
+
+  // Module 2 â€” taxonomy, permanent examination master and independent cycles.
+  "exam.taxonomy.read": "View examination taxonomy",
+  "exam.taxonomy.manage": "Manage examination categories and groups",
+  "exam.authority.manage": "Manage examination authorities",
+  "exam.catalogue.read": "View examination catalogue",
+  "exam.catalogue.create": "Create examinations",
+  "exam.catalogue.update": "Update examinations and aliases",
+  "exam.catalogue.archive": "Archive examinations",
+  "exam.cycle.read": "View examination cycles",
+  "exam.cycle.manage": "Create, update and archive examination cycles",
+  "exam.eligibility.read": "View examination eligibility configuration",
+  "exam.eligibility.manage": "Manage examination eligibility configuration",
+  "exam.events.manage": "Manage examination events",
+  "exam.salary.manage": "Manage examination salary records",
+  "exam.cutoff.manage": "Manage examination cutoff records",
+  "exam.pattern.manage": "Manage examination patterns and selection processes",
+  "exam.syllabus.manage": "Manage structured, versioned examination syllabuses",
+  "exam.documents.manage": "Manage official examination documents and links",
+  "exam.faq.manage": "Manage examination FAQs",
+  "exam.import": "Import examination data",
+  "exam.review": "Review examination content",
+  "exam.verify": "Verify examination content",
+  "exam.publish": "Publish examination content",
+  "exam.unpublish": "Unpublish examination content",
+
+  // Module 3 â€” CMS content management and workflow.
   "cms.content.create": "Create CMS content",
   "cms.content.read": "View CMS content",
   "cms.content.update": "Update CMS content",
@@ -80,6 +112,7 @@ const permissionNames: Record<string, string> = {
   "cms.assignment.manage": "Manage CMS task assignments",
   "cms.review.read": "View CMS reviews",
   "cms.review.manage": "Manage CMS reviews",
+
 };
 
 // Derive module/resource/action from the permission code (admin.resource.action).
@@ -282,7 +315,7 @@ async function main() {
   // AUTHENTICATED_USER receives no administrative permissions.
   const grants: Record<string, readonly string[]> = {
     ADMIN: baselineAdminPermissionCodes,
-    SUPER_ADMIN: allAdminPermissionCodes,
+    SUPER_ADMIN: [...allAdminPermissionCodes, ...examManagementPermissionCodes],
   };
 
   console.info("Seeding role-permission grants…");
@@ -305,9 +338,9 @@ async function main() {
 
   console.info(
     "Seed complete.\n" +
-      "  • SUPER_ADMIN must be provisioned through a controlled bootstrap process — no admin users created here.\n" +
-      "  • AUTHENTICATED_USER is assigned by the first-login sync in Module 1.\n" +
-      "  • admin.users.reinstate and admin.users.unlock are withheld from ADMIN by default (D2, D8).",
+    "  • SUPER_ADMIN must be provisioned through a controlled bootstrap process — no admin users created here.\n" +
+    "  • AUTHENTICATED_USER is assigned by the first-login sync in Module 1.\n" +
+    "  • admin.users.reinstate and admin.users.unlock are withheld from ADMIN by default (D2, D8).",
   );
 }
 

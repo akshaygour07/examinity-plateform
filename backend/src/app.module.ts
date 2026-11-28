@@ -10,6 +10,7 @@ import { MediaModule } from "./media/media.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { SessionsModule } from "./sessions/sessions.module";
+import { ExamManagementModule } from "./exam-management/exam-management.module";
 import { CmsModule } from "./cms/cms.module";
 
 @Module({
@@ -24,8 +25,9 @@ import { CmsModule } from "./cms/cms.module";
     NotificationsModule,
     DashboardModule,
     SessionsModule,
-    CmsModule,
+    ExamManagementModule,
+    CmsModule
   ],
   controllers: [HealthController],
 })
-export class AppModule {}
+export class AppModule { }
