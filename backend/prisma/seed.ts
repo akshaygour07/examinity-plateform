@@ -139,6 +139,8 @@ const permissionNames: Record<string, string> = {
   "cms.translation.manage": "Manage CMS translations",
   "cms.dashboard.read": "View CMS dashboard",
   "cms.report.read": "View CMS reports",
+  "cms.source.read": "View CMS source references",
+  "cms.source.manage": "Manage CMS source references",
 };
 
 // Derive module/resource/action from the permission code (admin.resource.action).

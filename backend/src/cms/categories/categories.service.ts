@@ -14,7 +14,22 @@ export class CategoriesService {
   }
   async save(id: string | undefined, d: CategoryDto) {
     if (d.parentId === id) throw new ConflictException({ code: "category_self_parent" });
-    if (d.parentId) await this.get(d.parentId);
+    if (d.parentId) {
+      await this.get(d.parentId);
+      if (id) {
+        const visited = new Set<string>([id]);
+        let cursor: string | undefined = d.parentId;
+        while (cursor) {
+          if (visited.has(cursor))
+            throw new ConflictException({
+              code: "category_parent_cycle",
+              message: "A category cannot be placed below its own descendant.",
+            });
+          visited.add(cursor);
+          cursor = (await this.p.cmsCategory.findUnique({ where: { id: cursor }, select: { parentId: true } }))?.parentId ?? undefined;
+        }
+      }
+    }
     try {
       return { data: id ? await this.p.cmsCategory.update({ where: { id }, data: d }) : await this.p.cmsCategory.create({ data: d }) };
     } catch {

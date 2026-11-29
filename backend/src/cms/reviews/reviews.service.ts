@@ -17,7 +17,10 @@ export class ReviewsService {
   async get(taskId: string) {
     const task = await this.prisma.cmsWorkflowTask.findUnique({
       where: { id: taskId },
-      include: { workflow: { include: { revision: true } }, reviews: true },
+      include: {
+        workflow: { include: { revision: { include: { contentItem: { include: { contentType: true } } } } } },
+        reviews: true,
+      },
     });
     if (!task || task.taskType !== "REVIEW")
       throw new NotFoundException({ code: "review_task_not_found", message: "Review task was not found." });
@@ -53,10 +56,13 @@ export class ReviewsService {
         where: { id: task.data.workflowInstanceId },
         data: { state: decision === "APPROVED" ? "REVIEWED" : "CHANGES_REQUESTED" },
       });
-      if (decision === "APPROVED")
-        await tx.cmsWorkflowTask.create({
-          data: { workflowInstanceId: task.data.workflowInstanceId, taskType: "VERIFICATION", status: "OPEN" },
-        });
+      if (decision === "APPROVED") {
+        const type = task.data.workflow.revision.contentItem.contentType;
+        const next = type.requiresVerification ? "VERIFICATION" : type.requiresApproval ? "APPROVAL" : undefined;
+        if (next)
+          await tx.cmsWorkflowTask.create({ data: { workflowInstanceId: task.data.workflowInstanceId, taskType: next, status: "OPEN" } });
+        else await tx.cmsContentRevision.update({ where: { id: task.data.workflow.revisionId }, data: { status: "APPROVED" } });
+      }
       return { data: review };
     });
   }

@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service";
-import { AttachMediaDto } from "./cms-media.dto";
+import { AttachMediaDto, UpdateContentMediaDto } from "./cms-media.dto";
 @Injectable()
 export class CmsMediaService {
   constructor(private readonly prisma: PrismaService) {}
@@ -34,5 +34,10 @@ export class CmsMediaService {
     const result = await this.prisma.cmsContentMedia.deleteMany({ where: { contentRevisionId: revisionId, mediaId } });
     if (!result.count) throw new NotFoundException({ code: "content_media_not_found" });
     return { data: { revisionId, mediaId, detached: true } };
+  }
+  async update(revisionId: string, mediaId: string, dto: UpdateContentMediaDto) {
+    const record = await this.prisma.cmsContentMedia.findFirst({ where: { contentRevisionId: revisionId, mediaId } });
+    if (!record) throw new NotFoundException({ code: "content_media_not_found" });
+    return { data: await this.prisma.cmsContentMedia.update({ where: { id: record.id }, data: dto }) };
   }
 }

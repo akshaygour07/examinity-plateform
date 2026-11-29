@@ -1081,6 +1081,8 @@ model CmsContentItem {
   deletedAt           DateTime?            @map("deleted_at") @db.Timestamptz(6)
   contentType         CmsContentType       @relation(fields: [contentTypeId], references: [id], onDelete: Restrict)
   revisions           CmsContentRevision[]
+  categories          CmsContentCategory[]
+  tags                CmsContentTag[]
   @@index([contentTypeId, status])
   @@index([ownerUserId, status])
   @@index([updatedAt])
@@ -1107,6 +1109,7 @@ model CmsContentRevision {
   updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
   contentItem     CmsContentItem        @relation(fields: [contentItemId], references: [id], onDelete: Restrict)
   workflow        CmsWorkflowInstance?
+  sources         CmsContentSource[]
   @@unique([contentItemId, locale, revisionNumber])
   @@index([contentItemId, locale, revisionNumber(sort: Desc)])
   @@index([status, updatedAt(sort: Desc)])
@@ -1223,6 +1226,7 @@ model CmsCategory {
   isActive Boolean @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  contentItems CmsContentCategory[]
   @@index([parentId])
   @@map("cms_categories")
   @@schema("cms")
@@ -1236,7 +1240,53 @@ model CmsTag {
   isActive Boolean @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  contentItems CmsContentTag[]
   @@map("cms_tags")
+  @@schema("cms")
+}
+
+model CmsContentCategory {
+  contentItemId String      @map("content_item_id") @db.Uuid
+  categoryId    String      @map("category_id") @db.Uuid
+  isPrimary     Boolean     @default(false) @map("is_primary")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  contentItem   CmsContentItem @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
+  category      CmsCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([contentItemId, categoryId])
+  @@index([categoryId])
+  @@map("cms_content_categories")
+  @@schema("cms")
+}
+
+model CmsContentTag {
+  contentItemId String      @map("content_item_id") @db.Uuid
+  tagId         String      @map("tag_id") @db.Uuid
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  contentItem   CmsContentItem @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
+  tag           CmsTag         @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([contentItemId, tagId])
+  @@index([tagId])
+  @@map("cms_content_tags")
+  @@schema("cms")
+}
+
+model CmsContentSource {
+  id                String             @id @default(uuid()) @db.Uuid
+  contentRevisionId String             @map("content_revision_id") @db.Uuid
+  sourceName        String             @map("source_name") @db.VarChar(255)
+  sourceUrl         String?            @map("source_url")
+  sourceDate        DateTime?          @map("source_date") @db.Date
+  accessedAt        DateTime?          @map("accessed_at") @db.Timestamptz(6)
+  referenceNotes    String?            @map("reference_notes")
+  isInternal        Boolean            @default(false) @map("is_internal")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  revision          CmsContentRevision @relation(fields: [contentRevisionId], references: [id], onDelete: Cascade)
+
+  @@index([contentRevisionId])
+  @@map("cms_content_sources")
   @@schema("cms")
 }
 

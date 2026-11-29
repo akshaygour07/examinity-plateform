@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
 import { RedirectController } from "./redirect.controller";
-@Module({ controllers: [RedirectController] })
+import { RedirectService } from "./redirect.service";
+@Module({ controllers: [RedirectController], providers: [RedirectService] })
 export class RedirectModule {}

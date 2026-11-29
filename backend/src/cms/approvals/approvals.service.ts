@@ -9,7 +9,10 @@ export class ApprovalsService {
     return { data: await this.prisma.cmsWorkflowTask.findMany({ where: { taskType: "APPROVAL", status: "OPEN" } }) };
   }
   async get(id: string) {
-    const t = await this.prisma.cmsWorkflowTask.findUnique({ where: { id }, include: { workflow: { include: { revision: true } } } });
+    const t = await this.prisma.cmsWorkflowTask.findUnique({
+      where: { id },
+      include: { workflow: { include: { revision: { include: { contentItem: { include: { contentType: true } } } } } } },
+    });
     if (!t || t.taskType !== "APPROVAL")
       throw new NotFoundException({ code: "approval_task_not_found", message: "Approval task was not found." });
     return { data: t };
@@ -17,7 +20,9 @@ export class ApprovalsService {
   async decide(a: InternalPrincipal, id: string, ok: boolean, d: ApprovalDto) {
     const t = await this.get(id);
     if (t.data.status !== "OPEN") throw new ConflictException({ code: "approval_task_closed", message: "Task is closed." });
-    if (ok && t.data.workflow.revision.status !== "VERIFIED")
+    if (t.data.assignedToUserId && t.data.assignedToUserId !== a.id)
+      throw new ConflictException({ code: "approval_task_assigned_to_other", message: "Task is assigned to another approver." });
+    if (ok && !["VERIFIED", "REVIEWED", "PENDING_APPROVAL"].includes(t.data.workflow.revision.status))
       throw new ConflictException({ code: "revision_not_verified", message: "Only verified revisions can be approved." });
     return this.prisma.$transaction(async (tx) => {
       const x = await tx.cmsContentApproval.create({

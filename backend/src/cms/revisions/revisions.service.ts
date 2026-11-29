@@ -40,7 +40,13 @@ export class RevisionsService {
         createdByUserId: actor.id,
       },
     });
-    await this.prisma.cmsContentItem.update({ where: { id: item.id }, data: { currentRevisionId: revision.id, status: "DRAFT" } });
+    await this.prisma.$transaction([
+      this.prisma.cmsContentItem.update({ where: { id: item.id }, data: { currentRevisionId: revision.id, status: "DRAFT" } }),
+      this.prisma.cmsContentTranslation.updateMany({
+        where: { contentItemId: item.id, sourceRevisionId: source.id, locale: { not: revision.locale } },
+        data: { translationStatus: "OUTDATED" },
+      }),
+    ]);
     return { data: revision };
   }
   async compare(id: string, otherId: string) {

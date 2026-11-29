@@ -116,6 +116,8 @@ export const cmsFirstTwentyPermissions = [
   "cms.translation.manage",
   "cms.dashboard.read",
   "cms.report.read",
+  "cms.source.read",
+  "cms.source.manage",
 ] as const;
 
 /**

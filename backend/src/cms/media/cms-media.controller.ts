@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common";
 import { Auth0Guard } from "../../auth/auth0.guard";
 import { AuthorizationGuard } from "../../auth/authorization.guard";
 import { RequirePermissions } from "../../auth/authorization";
 import { CmsMediaService } from "./cms-media.service";
-import { AttachMediaDto } from "./cms-media.dto";
+import { AttachMediaDto, UpdateContentMediaDto } from "./cms-media.dto";
 @UseGuards(Auth0Guard, AuthorizationGuard)
 @Controller("admin/cms")
 export class CmsMediaController {
@@ -22,5 +22,12 @@ export class CmsMediaController {
     @Param("mediaId", ParseUUIDPipe) m: string,
   ) {
     return this.s.detach(id, m);
+  }
+  @Patch("revisions/:revisionId/media/:mediaId") @RequirePermissions("cms.media.manage") update(
+    @Param("revisionId", ParseUUIDPipe) revisionId: string,
+    @Param("mediaId", ParseUUIDPipe) mediaId: string,
+    @Body() dto: UpdateContentMediaDto,
+  ) {
+    return this.s.update(revisionId, mediaId, dto);
   }
 }

@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
 import { SeoController } from "./seo.controller";
-@Module({ controllers: [SeoController] })
+import { SeoService } from "./seo.service";
+@Module({ controllers: [SeoController], providers: [SeoService] })
 export class SeoModule {}

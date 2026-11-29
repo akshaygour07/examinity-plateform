@@ -18,6 +18,8 @@ import { SeoModule } from "./seo/seo.module";
 import { RedirectModule } from "./redirects/redirect.module";
 import { TranslationsModule } from "./translations/translations.module";
 import { ReportingModule } from "./reporting/reporting.module";
+import { ClassificationModule } from "./classification/classification.module";
+import { SourcesModule } from "./sources/sources.module";
 
 @Module({
   imports: [
@@ -38,6 +40,8 @@ import { ReportingModule } from "./reporting/reporting.module";
     RedirectModule,
     TranslationsModule,
     ReportingModule,
+    ClassificationModule,
+    SourcesModule,
   ],
   providers: [Auth0Guard, AuthorizationGuard],
 })

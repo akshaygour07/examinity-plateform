@@ -24,7 +24,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "client:demo": "node scripts/run-client-demo.mjs",
     "client:demo:check": "node scripts/check-client-demo.mjs",
-    "postman:admin:build": "node scripts/update-admin-postman.mjs && node scripts/build-admin-qa-postman.mjs && node scripts/normalize-session-postman.mjs"
+    "postman:admin:build": "node scripts/update-admin-postman.mjs && node scripts/build-admin-qa-postman.mjs && node scripts/normalize-session-postman.mjs && node scripts/build-modules-postman.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

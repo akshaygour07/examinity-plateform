@@ -1,10 +1,18 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import type { InternalPrincipal } from "../../auth/auth0.guard";
 import { PrismaService } from "../../database/prisma.service";
 import { ScheduleDto } from "./publishing.dto";
 @Injectable()
-export class PublishingService {
+export class PublishingService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PublishingService.name);
+  private scheduleTimer?: NodeJS.Timeout;
   constructor(private readonly prisma: PrismaService) {}
+  onModuleInit() {
+    this.scheduleTimer = setInterval(() => void this.processDueSchedules(), 30_000);
+  }
+  onModuleDestroy() {
+    if (this.scheduleTimer) clearInterval(this.scheduleTimer);
+  }
   async revision(id: string) {
     const r = await this.prisma.cmsContentRevision.findUnique({ where: { id } });
     if (!r) throw new NotFoundException({ code: "revision_not_found", message: "Revision was not found." });
@@ -15,6 +23,10 @@ export class PublishingService {
     const r = await this.revision(id);
     const existing = await this.prisma.cmsPublication.findFirst({ where: { contentRevisionId: id, publicationStatus: "PUBLISHED" } });
     if (existing) return { data: existing };
+    const previous = await this.prisma.cmsContentRevision.findFirst({
+      where: { contentItemId: r.contentItemId, status: "PUBLISHED", id: { not: id } },
+      orderBy: { publishedAt: "desc" },
+    });
     const p = await this.prisma.$transaction(async (tx) => {
       const x = await tx.cmsPublication.create({
         data: {
@@ -27,6 +39,13 @@ export class PublishingService {
       });
       await tx.cmsContentRevision.update({ where: { id }, data: { status: "PUBLISHED", publishedAt: new Date() } });
       await tx.cmsContentItem.update({ where: { id: r.contentItemId }, data: { publishedRevisionId: id, status: "PUBLISHED" } });
+      if (previous && previous.slug !== r.slug) {
+        await tx.cmsUrlRedirect.upsert({
+          where: { sourcePath: `/${previous.slug}` },
+          create: { sourcePath: `/${previous.slug}`, targetPath: `/${r.slug}`, redirectType: 301 },
+          update: { targetPath: `/${r.slug}`, redirectType: 301, isActive: true },
+        });
+      }
       return x;
     });
     return { data: p };
@@ -77,5 +96,32 @@ export class PublishingService {
       return publication;
     });
     return { data };
+  }
+  async unpublishContent(contentItemId: string) {
+    const item = await this.prisma.cmsContentItem.findUnique({ where: { id: contentItemId }, select: { publishedRevisionId: true } });
+    if (!item?.publishedRevisionId)
+      throw new NotFoundException({ code: "published_content_not_found", message: "Content has no active published revision." });
+    return this.unpublish(item.publishedRevisionId);
+  }
+  async processDueSchedules() {
+    const due = await this.prisma.cmsScheduledPublication.findMany({
+      where: { status: "PENDING", scheduledAt: { lte: new Date() } },
+      take: 50,
+      orderBy: { scheduledAt: "asc" },
+    });
+    for (const schedule of due) {
+      const claimed = await this.prisma.cmsScheduledPublication.updateMany({
+        where: { id: schedule.id, status: "PENDING" },
+        data: { status: "PROCESSING" },
+      });
+      if (!claimed.count) continue;
+      try {
+        await this.publish({ id: schedule.createdByUserId } as InternalPrincipal, schedule.contentRevisionId);
+        await this.prisma.cmsScheduledPublication.update({ where: { id: schedule.id }, data: { status: "COMPLETED" } });
+      } catch (error) {
+        await this.prisma.cmsScheduledPublication.update({ where: { id: schedule.id }, data: { status: "FAILED" } });
+        this.logger.error(`Unable to publish scheduled content ${schedule.id}`, error instanceof Error ? error.stack : undefined);
+      }
+    }
   }
 }
