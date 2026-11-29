@@ -112,7 +112,33 @@ const permissionNames: Record<string, string> = {
   "cms.assignment.manage": "Manage CMS task assignments",
   "cms.review.read": "View CMS reviews",
   "cms.review.manage": "Manage CMS reviews",
-
+  "cms.verification.read": "View CMS verification tasks",
+  "cms.verification.manage": "Manage CMS verification tasks",
+  "cms.approval.read": "View CMS approval tasks",
+  "cms.approval.manage": "Manage CMS approval tasks",
+  "cms.publish": "Publish CMS content",
+  "cms.publish.schedule": "Schedule CMS publication",
+  "cms.publish.read": "View CMS publication queue",
+  "cms.publication.read": "View CMS publication history",
+  "cms.unpublish": "Unpublish CMS content",
+  "cms.content-type.read": "View CMS content types",
+  "cms.content-type.manage": "Manage CMS content types",
+  "cms.category.read": "View CMS categories",
+  "cms.category.manage": "Manage CMS categories",
+  "cms.tag.read": "View CMS tags",
+  "cms.tag.manage": "Manage CMS tags",
+  "cms.exam-association.read": "View CMS exam associations",
+  "cms.exam-association.manage": "Manage CMS exam associations",
+  "cms.media.read": "View CMS media",
+  "cms.media.manage": "Manage CMS media",
+  "cms.seo.read": "View CMS SEO settings",
+  "cms.seo.manage": "Manage CMS SEO settings",
+  "cms.redirect.read": "View CMS URL redirects",
+  "cms.redirect.manage": "Manage CMS URL redirects",
+  "cms.translation.read": "View CMS translations",
+  "cms.translation.manage": "Manage CMS translations",
+  "cms.dashboard.read": "View CMS dashboard",
+  "cms.report.read": "View CMS reports",
 };
 
 // Derive module/resource/action from the permission code (admin.resource.action).
@@ -338,9 +364,9 @@ async function main() {
 
   console.info(
     "Seed complete.\n" +
-    "  • SUPER_ADMIN must be provisioned through a controlled bootstrap process — no admin users created here.\n" +
-    "  • AUTHENTICATED_USER is assigned by the first-login sync in Module 1.\n" +
-    "  • admin.users.reinstate and admin.users.unlock are withheld from ADMIN by default (D2, D8).",
+      "  • SUPER_ADMIN must be provisioned through a controlled bootstrap process — no admin users created here.\n" +
+      "  • AUTHENTICATED_USER is assigned by the first-login sync in Module 1.\n" +
+      "  • admin.users.reinstate and admin.users.unlock are withheld from ADMIN by default (D2, D8).",
   );
 }
 

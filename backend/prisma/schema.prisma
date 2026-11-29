@@ -1212,3 +1212,96 @@ model CmsScheduledPublication {
   @@map("cms_scheduled_publications")
   @@schema("cms")
 }
+
+model CmsCategory {
+  id String @id @default(uuid()) @db.Uuid
+  parentId String? @map("parent_id") @db.Uuid
+  name String @db.VarChar(120)
+  slug String @unique @db.VarChar(160)
+  description String?
+  displayOrder Int @default(0) @map("display_order")
+  isActive Boolean @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([parentId])
+  @@map("cms_categories")
+  @@schema("cms")
+}
+
+model CmsTag {
+  id String @id @default(uuid()) @db.Uuid
+  name String @db.VarChar(100)
+  slug String @unique @db.VarChar(120)
+  description String?
+  isActive Boolean @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@map("cms_tags")
+  @@schema("cms")
+}
+
+model CmsContentExamAssociation {
+  id String @id @default(uuid()) @db.Uuid
+  contentRevisionId String @map("content_revision_id") @db.Uuid
+  examId String @map("exam_id") @db.Uuid
+  examCycleId String? @map("exam_cycle_id") @db.Uuid
+  stageId String? @map("stage_id") @db.Uuid
+  paperId String? @map("paper_id") @db.Uuid
+  topicId String? @map("topic_id") @db.Uuid
+  associationType String @map("association_type") @db.VarChar(40)
+  isPrimary Boolean @default(false) @map("is_primary")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([contentRevisionId])
+  @@map("cms_content_exam_associations")
+  @@schema("cms")
+}
+
+model CmsContentMedia {
+  id String @id @default(uuid()) @db.Uuid
+  contentRevisionId String @map("content_revision_id") @db.Uuid
+  mediaId String @map("media_id") @db.Uuid
+  usageType String @map("usage_type") @db.VarChar(30)
+  altText String? @map("alt_text") @db.VarChar(300)
+  caption String? @db.VarChar(500)
+  displayOrder Int @default(0) @map("display_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@unique([contentRevisionId, mediaId])
+  @@map("cms_content_media")
+  @@schema("cms")
+}
+
+model CmsContentSeo {
+ id String @id @default(uuid()) @db.Uuid
+ contentRevisionId String @unique @map("content_revision_id") @db.Uuid
+ metaTitle String? @map("meta_title") @db.VarChar(70)
+ metaDescription String? @map("meta_description") @db.VarChar(170)
+ canonicalUrl String? @map("canonical_url")
+ robotsIndex Boolean @default(true) @map("robots_index")
+ robotsFollow Boolean @default(true) @map("robots_follow")
+ @@map("cms_content_seo")
+ @@schema("cms")
+}
+model CmsUrlRedirect {
+ id String @id @default(uuid()) @db.Uuid
+ sourcePath String @unique @map("source_path") @db.VarChar(500)
+ targetPath String @map("target_path") @db.VarChar(500)
+ redirectType Int @default(301) @map("redirect_type")
+ isActive Boolean @default(true) @map("is_active")
+ @@map("cms_url_redirects")
+ @@schema("cms")
+}
+
+model CmsContentTranslation {
+  id                String   @id @default(uuid()) @db.Uuid
+  contentItemId     String   @map("content_item_id") @db.Uuid
+  locale            String   @db.VarChar(10)
+  sourceRevisionId  String?  @map("source_revision_id") @db.Uuid
+  currentRevisionId String?  @map("current_revision_id") @db.Uuid
+  translationStatus String   @default("NOT_STARTED") @map("translation_status") @db.VarChar(30)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([contentItemId, locale])
+  @@map("cms_content_translations")
+  @@schema("cms")
+}

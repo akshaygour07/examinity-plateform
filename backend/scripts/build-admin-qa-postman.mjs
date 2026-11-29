@@ -982,7 +982,7 @@ const cmsBody = (key, title, slug) => ({});
 const cmsFolder = {
   name: "15 - Module-4 CMS",
   description:
-    "Run after the local mock-admin authentication and sync folders. Set cmsContentTypeId to a seeded active type UUID first. Seven subfolders mirror the implemented CMS modules and capture IDs for dependent requests.",
+    "Run after the local mock-admin authentication and sync folders. Set cmsContentTypeId to a seeded active type UUID first. CMS folders capture IDs for dependent requests.",
   event: [
     {
       listen: "prerequest",
@@ -1171,6 +1171,49 @@ const cmsFolder = {
         cmsRequest("Publish approved revision", "POST", "/admin/cms/revisions/{{cmsWorkingRevisionId}}/publish", {
           body: { comment: "CMS QA approved release." },
           tests: ["pm.test('publication returns 201', () => pm.response.to.have.status(201));"],
+        }),
+        cmsRequest("Publication queue", "GET", "/admin/cms/revisions/publication-queue", {
+          tests: ["pm.test('queue returns 200', () => pm.response.to.have.status(200));"],
+        }),
+        cmsRequest("Publication history", "GET", "/admin/cms/revisions/publication-history", {
+          tests: ["pm.test('history returns 200', () => pm.response.to.have.status(200));"],
+        }),
+        cmsRequest("Unpublish revision", "POST", "/admin/cms/revisions/{{cmsWorkingRevisionId}}/unpublish", {
+          tests: ["pm.test('unpublish returns 201', () => pm.response.to.have.status(201));"],
+        }),
+      ],
+    },
+    {
+      name: "08 - Content configuration",
+      item: [
+        cmsRequest("List content types", "GET", "/admin/cms/content-types", {
+          tests: ["pm.test('content types return 200', () => pm.response.to.have.status(200));"],
+        }),
+        cmsRequest("List categories", "GET", "/admin/cms/categories", {
+          tests: ["pm.test('categories return 200', () => pm.response.to.have.status(200));"],
+        }),
+        cmsRequest("List tags", "GET", "/admin/cms/tags", {
+          tests: ["pm.test('tags return 200', () => pm.response.to.have.status(200));"],
+        }),
+      ],
+    },
+    {
+      name: "09 - SEO redirects translations reports",
+      item: [
+        cmsRequest("Get revision SEO", "GET", "/admin/cms/revisions/{{cmsWorkingRevisionId}}/seo", {
+          tests: ["pm.test('SEO returns 200', () => pm.response.to.have.status(200));"],
+        }),
+        cmsRequest("List redirects", "GET", "/admin/cms/redirects", {
+          tests: ["pm.test('redirects return 200', () => pm.response.to.have.status(200));"],
+        }),
+        cmsRequest("List translations", "GET", "/admin/cms/content/{{cmsContentId}}/translations", {
+          tests: ["pm.test('translations return 200', () => pm.response.to.have.status(200));"],
+        }),
+        cmsRequest("CMS dashboard", "GET", "/admin/cms/dashboard", {
+          tests: ["pm.test('dashboard returns 200', () => pm.response.to.have.status(200));"],
+        }),
+        cmsRequest("CMS production report", "GET", "/admin/cms/reports/content-production", {
+          tests: ["pm.test('report returns 200', () => pm.response.to.have.status(200));"],
         }),
       ],
     },

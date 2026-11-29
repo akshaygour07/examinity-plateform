@@ -47,4 +47,35 @@ export class PublishingService {
     });
     return { data: x };
   }
+  async cancelSchedule(id: string) {
+    const x = await this.prisma.cmsScheduledPublication.findUnique({ where: { id } });
+    if (!x) throw new NotFoundException({ code: "scheduled_publication_not_found", message: "Scheduled publication was not found." });
+    if (x.status !== "PENDING")
+      throw new ConflictException({ code: "schedule_not_pending", message: "Only pending schedules can be cancelled." });
+    return { data: await this.prisma.cmsScheduledPublication.update({ where: { id }, data: { status: "CANCELLED" } }) };
+  }
+  async queue() {
+    return { data: await this.prisma.cmsScheduledPublication.findMany({ where: { status: "PENDING" }, orderBy: { scheduledAt: "asc" } }) };
+  }
+  async history(contentItemId?: string) {
+    return {
+      data: await this.prisma.cmsPublication.findMany({ where: contentItemId ? { contentItemId } : {}, orderBy: { publishedAt: "desc" } }),
+    };
+  }
+  async unpublish(id: string) {
+    const r = await this.prisma.cmsContentRevision.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException({ code: "revision_not_found", message: "Revision was not found." });
+    if (r.status !== "PUBLISHED") throw new ConflictException({ code: "revision_not_published", message: "Revision is not published." });
+    const publication = await this.prisma.cmsPublication.findFirst({
+      where: { contentRevisionId: id, publicationStatus: "PUBLISHED" },
+      orderBy: { publishedAt: "desc" },
+    });
+    const data = await this.prisma.$transaction(async (tx) => {
+      if (publication) await tx.cmsPublication.update({ where: { id: publication.id }, data: { publicationStatus: "UNPUBLISHED" } });
+      await tx.cmsContentRevision.update({ where: { id }, data: { status: "APPROVED" } });
+      await tx.cmsContentItem.update({ where: { id: r.contentItemId }, data: { publishedRevisionId: null, status: "APPROVED" } });
+      return publication;
+    });
+    return { data };
+  }
 }
