@@ -224,6 +224,9 @@ importers:
         specifier: 7.8.2
         version: 7.8.2
     devDependencies:
+      '@jest/globals':
+        specifier: 30.5.2
+        version: 30.5.2(supports-color@7.2.0)
       '@nestjs/cli':
         specifier: 12.0.0
         version: 12.0.0(@types/node@24.10.1)(prettier@3.9.10)

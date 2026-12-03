@@ -2,6 +2,8 @@ import { ConflictException, Injectable, Logger, NotFoundException, OnModuleDestr
 import type { InternalPrincipal } from "../../auth/auth0.guard";
 import { PrismaService } from "../../database/prisma.service";
 import { ScheduleDto } from "./publishing.dto";
+import type { Prisma } from "../../generated/prisma/client";
+import { editorPlainText, sanitizeEditorDocument } from "../content/editor-document";
 @Injectable()
 export class PublishingService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PublishingService.name);
@@ -21,6 +23,7 @@ export class PublishingService implements OnModuleInit, OnModuleDestroy {
   }
   async publish(a: InternalPrincipal, id: string) {
     const r = await this.revision(id);
+    const safeBody = sanitizeEditorDocument(r.body);
     const existing = await this.prisma.cmsPublication.findFirst({ where: { contentRevisionId: id, publicationStatus: "PUBLISHED" } });
     if (existing) return { data: existing };
     const previous = await this.prisma.cmsContentRevision.findFirst({
@@ -37,7 +40,15 @@ export class PublishingService implements OnModuleInit, OnModuleDestroy {
           publicationStatus: "PUBLISHED",
         },
       });
-      await tx.cmsContentRevision.update({ where: { id }, data: { status: "PUBLISHED", publishedAt: new Date() } });
+      await tx.cmsContentRevision.update({
+        where: { id },
+        data: {
+          status: "PUBLISHED",
+          publishedAt: new Date(),
+          body: safeBody as Prisma.InputJsonValue,
+          plainText: editorPlainText(safeBody),
+        },
+      });
       await tx.cmsContentItem.update({ where: { id: r.contentItemId }, data: { publishedRevisionId: id, status: "PUBLISHED" } });
       if (previous && previous.slug !== r.slug) {
         await tx.cmsUrlRedirect.upsert({

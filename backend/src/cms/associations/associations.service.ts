@@ -32,11 +32,24 @@ export class AssociationsService {
   private async assertReferenceChain(item: ReplaceAssociationsDto["items"][number]) {
     if (item.examCycleId && !(await this.p.examCycle.findFirst({ where: { id: item.examCycleId, examId: item.examId } })))
       throw new NotFoundException({ code: "exam_cycle_reference_not_found" });
-    if (item.stageId && !(await this.p.examStage.findFirst({ where: { id: item.stageId, patternVersion: { examCycle: { examId: item.examId } } } })))
+    if (
+      item.stageId &&
+      !(await this.p.examStage.findFirst({ where: { id: item.stageId, patternVersion: { examCycle: { examId: item.examId } } } }))
+    )
       throw new NotFoundException({ code: "stage_reference_not_found" });
-    if (item.paperId && !(await this.p.examPaper.findFirst({ where: { id: item.paperId, stage: { patternVersion: { examCycle: { examId: item.examId } } } } })))
+    if (
+      item.paperId &&
+      !(await this.p.examPaper.findFirst({
+        where: { id: item.paperId, stage: { patternVersion: { examCycle: { examId: item.examId } } } },
+      }))
+    )
       throw new NotFoundException({ code: "paper_reference_not_found" });
-    if (item.topicId && !(await this.p.syllabusTopic.findFirst({ where: { id: item.topicId, subject: { paper: { stage: { version: { syllabus: { examCycle: { examId: item.examId } } } } } } } })))
+    if (
+      item.topicId &&
+      !(await this.p.syllabusTopic.findFirst({
+        where: { id: item.topicId, subject: { paper: { stage: { version: { syllabus: { examCycle: { examId: item.examId } } } } } } },
+      }))
+    )
       throw new NotFoundException({ code: "topic_reference_not_found" });
   }
 }

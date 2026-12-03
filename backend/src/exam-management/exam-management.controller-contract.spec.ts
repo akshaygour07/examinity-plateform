@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { examManagementPermissionCodes } from "../src/roles/baseline-permissions";
+import { examManagementPermissionCodes } from "../roles/baseline-permissions";
 
 type RouteContract = {
   controller: string;

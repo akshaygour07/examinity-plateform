@@ -4,7 +4,6 @@ const files = [
   "postman/Examinity-Module-1-Frozen-API.postman_collection.json",
   "postman/Examinity-Module-1.postman_collection.json",
   "postman/Examinity-Admin-QA.postman_collection.json",
-  "postman/Examinity-API.postman_collection.json",
 ];
 const bearer = (key) => ({ type: "bearer", bearer: [{ key: "token", value: `{{${key}}}`, type: "string" }] });
 const test = (name, exec, auth, method = "GET", path = "/auth/me", body) => ({

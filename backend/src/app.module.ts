@@ -12,6 +12,7 @@ import { DashboardModule } from "./dashboard/dashboard.module";
 import { SessionsModule } from "./sessions/sessions.module";
 import { ExamManagementModule } from "./exam-management/exam-management.module";
 import { CmsModule } from "./cms/cms.module";
+import { AdminModule } from "./admin/admin.module";
 
 @Module({
   imports: [
@@ -26,8 +27,9 @@ import { CmsModule } from "./cms/cms.module";
     DashboardModule,
     SessionsModule,
     ExamManagementModule,
-    CmsModule
+    CmsModule,
+    AdminModule,
   ],
   controllers: [HealthController],
 })
-export class AppModule { }
+export class AppModule {}

@@ -1,6 +1,4 @@
 import { Module } from "@nestjs/common";
-import { Auth0Guard } from "../auth/auth0.guard";
-import { AuthorizationGuard } from "../auth/authorization.guard";
 import { ContentModule } from "./content/content.module";
 import { RevisionsModule } from "./revisions/revisions.module";
 import { WorkflowModule } from "./workflow/workflow.module";
@@ -43,6 +41,5 @@ import { SourcesModule } from "./sources/sources.module";
     ClassificationModule,
     SourcesModule,
   ],
-  providers: [Auth0Guard, AuthorizationGuard],
 })
 export class CmsModule {}

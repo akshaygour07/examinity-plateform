@@ -3,16 +3,8 @@ import type { Prisma } from "../../generated/prisma/client";
 import type { InternalPrincipal } from "../../auth/auth0.guard";
 import { PrismaService } from "../../database/prisma.service";
 import { CreateContentDto, ListContentDto, UpdateContentDto } from "./content.dto";
+import { editorPlainText, sanitizeEditorDocument } from "./editor-document";
 const editable = ["DRAFT", "CHANGES_REQUESTED"];
-const validBody = (body: Record<string, unknown>) => body.schemaVersion === 1 && body.type === "doc" && Array.isArray(body.content);
-const plainText = (value: unknown): string =>
-  typeof value === "string"
-    ? value
-    : Array.isArray(value)
-      ? value.map(plainText).join(" ")
-      : value && typeof value === "object"
-        ? Object.values(value).map(plainText).join(" ")
-        : "";
 @Injectable()
 export class ContentService {
   constructor(private readonly prisma: PrismaService) {}
@@ -25,8 +17,7 @@ export class ContentService {
     return item;
   }
   async create(actor: InternalPrincipal, dto: CreateContentDto) {
-    if (!validBody(dto.body))
-      throw new UnprocessableEntityException({ code: "invalid_editor_document", message: "body must be a schemaVersion 1 document." });
+    const body = sanitizeEditorDocument(dto.body);
     const type = await this.prisma.cmsContentType.findFirst({ where: { id: dto.contentTypeId, isActive: true } });
     if (!type)
       throw new UnprocessableEntityException({
@@ -52,8 +43,8 @@ export class ContentService {
             title: dto.title,
             slug: dto.slug,
             summary: dto.summary,
-            body: dto.body as Prisma.InputJsonValue,
-            plainText: plainText(dto.body),
+            body: body as Prisma.InputJsonValue,
+            plainText: editorPlainText(body),
             status: "DRAFT",
             createdByUserId: actor.id,
           },
@@ -98,8 +89,7 @@ export class ContentService {
     return { data: item };
   }
   async update(id: string, dto: UpdateContentDto) {
-    if (dto.body && !validBody(dto.body))
-      throw new UnprocessableEntityException({ code: "invalid_editor_document", message: "body must be a schemaVersion 1 document." });
+    const body = dto.body === undefined ? undefined : sanitizeEditorDocument(dto.body);
     const item = await this.findItem(id);
     const revision = item.revisions.find((x) => x.id === dto.revisionId);
     if (!revision)
@@ -112,7 +102,7 @@ export class ContentService {
         ...(dto.title !== undefined ? { title: dto.title } : {}),
         ...(dto.slug !== undefined ? { slug: dto.slug } : {}),
         ...(dto.summary !== undefined ? { summary: dto.summary } : {}),
-        ...(dto.body !== undefined ? { body: dto.body as Prisma.InputJsonValue, plainText: plainText(dto.body) } : {}),
+        ...(body !== undefined ? { body: body as Prisma.InputJsonValue, plainText: editorPlainText(body) } : {}),
         version: { increment: 1 },
       },
     });

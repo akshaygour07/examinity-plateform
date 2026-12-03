@@ -140,12 +140,23 @@ export class UsersService {
   async get(actor: InternalPrincipal, id: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      include: { profile: true, assignments: { where: { status: "ACTIVE" }, include: { role: true } } },
+      include: {
+        profile: true,
+        emailPreference: true,
+        assignments: {
+          where: { status: "ACTIVE" },
+          include: { role: { include: { permissions: { include: { permission: true } } } } },
+          orderBy: { createdAt: "desc" },
+        },
+      },
     });
     if (!user) throw new NotFoundException({ code: "user_not_found", message: "The application user was not found." });
-    const effectiveRoles = user.assignments
-      .filter((a) => a.role.active && (!a.startsAt || a.startsAt <= new Date()) && (!a.endsAt || a.endsAt > new Date()))
-      .map((a) => a.role.code);
+    const now = new Date();
+    const effectiveAssignments = user.assignments.filter(
+      (assignment) =>
+        assignment.role.active && (!assignment.startsAt || assignment.startsAt <= now) && (!assignment.endsAt || assignment.endsAt > now),
+    );
+    const effectiveRoles = effectiveAssignments.map((assignment) => assignment.role.code);
     return {
       data: {
         id: user.id,
@@ -154,7 +165,9 @@ export class UsersService {
         last_name: user.lastName,
         phone_e164: user.phoneE164,
         email_verified: user.emailVerified,
+        phone_verified: user.phoneVerified,
         status: user.status,
+        account_status: user.status,
         suspension_reason: user.suspensionReason,
         suspension_category: user.suspensionCategory,
         restriction_cleared_at: user.restrictionClearedAt,
@@ -162,7 +175,23 @@ export class UsersService {
         lock_reason: user.lockReason,
         locked_until: user.lockedUntil,
         profile: user.profile,
+        email_preferences: user.emailPreference
+          ? {
+              transactional_enabled: user.emailPreference.transactionalEnabled,
+              marketing_enabled: user.emailPreference.marketingEnabled,
+            }
+          : null,
         roles: effectiveRoles,
+        effective_roles: effectiveAssignments.map((assignment) => ({
+          id: assignment.role.id,
+          code: assignment.role.code,
+          name: assignment.role.name,
+          permissions: assignment.role.permissions.filter((mapping) => mapping.permission.active).map((mapping) => mapping.permission.code),
+          starts_at: assignment.startsAt,
+          ends_at: assignment.endsAt,
+        })),
+        last_login_at: user.lastLoginAt,
+        registered_at: user.createdAt,
         created_at: user.createdAt,
         updated_at: user.updatedAt,
       },
