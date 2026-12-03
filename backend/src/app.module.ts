@@ -13,6 +13,7 @@ import { SessionsModule } from "./sessions/sessions.module";
 import { ExamManagementModule } from "./exam-management/exam-management.module";
 import { CmsModule } from "./cms/cms.module";
 import { AdminModule } from "./admin/admin.module";
+import { QuestionBankModule } from "./question-bank/question-bank.module";
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { AdminModule } from "./admin/admin.module";
     ExamManagementModule,
     CmsModule,
     AdminModule,
+    QuestionBankModule,
   ],
   controllers: [HealthController],
 })

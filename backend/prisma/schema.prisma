@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "media", "platform", "audit", "notification", "exam", "cms"]
+  schemas  = ["identity", "media", "platform", "audit", "notification", "exam", "cms", "question_bank"]
 }
 
 model User {
@@ -954,6 +954,95 @@ model SyllabusTopicTranslation {
   @@unique([syllabusTopicId, languageCode])
   @@map("syllabus_topic_translations")
   @@schema("exam")
+}
+
+// Module 4 owns question data. M2 taxonomy IDs remain external references so
+// Question Bank does not duplicate the Exam Management hierarchy.
+model QuestionBankQuestion {
+  id                        String                @id @default(uuid()) @db.Uuid
+  questionCode              String                @unique @map("question_code") @db.VarChar(40)
+  status                    String                @default("DRAFT") @db.VarChar(30)
+  createdBy                 String                @map("created_by") @db.Uuid
+  updatedBy                 String                @map("updated_by") @db.Uuid
+  rowVersion                Int                   @default(1) @map("row_version")
+  deletedAt                 DateTime?             @map("deleted_at") @db.Timestamptz(6)
+  createdAt                 DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  versions                  QuestionBankVersion[]
+
+  @@index([status, updatedAt])
+  @@index([createdBy, createdAt])
+  @@map("questions")
+  @@schema("question_bank")
+}
+
+model QuestionBankVersion {
+  id                        String                     @id @default(uuid()) @db.Uuid
+  questionId                String                     @map("question_id") @db.Uuid
+  versionNumber             Int                        @map("version_number")
+  questionType              String                     @map("question_type") @db.VarChar(50)
+  defaultLanguage           String                     @map("default_language") @db.VarChar(20)
+  difficulty                String                     @db.VarChar(30)
+  cognitiveLevel            String?                    @map("cognitive_level") @db.VarChar(40)
+  sourceType                String                     @map("source_type") @db.VarChar(40)
+  sourceReference           String?                    @map("source_reference")
+  questionYear              Int?                       @map("question_year")
+  defaultMarks              Decimal                    @default(1) @map("default_marks") @db.Decimal(8, 2)
+  defaultNegativeMarks      Decimal                    @default(0) @map("default_negative_marks") @db.Decimal(8, 2)
+  status                    String                     @default("DRAFT") @db.VarChar(30)
+  createdBy                 String                     @map("created_by") @db.Uuid
+  updatedBy                 String                     @map("updated_by") @db.Uuid
+  rowVersion                Int                        @default(1) @map("row_version")
+  createdAt                 DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  question                  QuestionBankQuestion       @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  languages                 QuestionBankLanguage[]
+  classifications           QuestionBankClassification[]
+
+  @@unique([questionId, versionNumber])
+  @@index([status, updatedAt])
+  @@index([questionType, status])
+  @@index([difficulty, status])
+  @@map("question_versions")
+  @@schema("question_bank")
+}
+
+model QuestionBankLanguage {
+  id                        String              @id @default(uuid()) @db.Uuid
+  questionVersionId         String              @map("question_version_id") @db.Uuid
+  languageCode              String              @map("language_code") @db.VarChar(20)
+  stem                      Json                @db.JsonB
+  options                   Json?               @db.JsonB
+  answer                    Json?               @db.JsonB
+  explanation               Json?               @db.JsonB
+  solution                  Json?               @db.JsonB
+  createdAt                 DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version                   QuestionBankVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([questionVersionId, languageCode])
+  @@index([languageCode])
+  @@map("question_languages")
+  @@schema("question_bank")
+}
+
+model QuestionBankClassification {
+  id                        String              @id @default(uuid()) @db.Uuid
+  questionVersionId         String              @map("question_version_id") @db.Uuid
+  examId                    String              @map("exam_id") @db.Uuid
+  examCycleId               String?             @map("exam_cycle_id") @db.Uuid
+  subjectId                 String              @map("subject_id") @db.Uuid
+  topicId                   String              @map("topic_id") @db.Uuid
+  chapterId                 String?             @map("chapter_id") @db.Uuid
+  isPrimary                 Boolean             @default(false) @map("is_primary")
+  createdAt                 DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  version                   QuestionBankVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
+
+  @@index([examId])
+  @@index([subjectId])
+  @@index([topicId])
+  @@map("question_classifications")
+  @@schema("question_bank")
 }
 
 model ExamDocument {

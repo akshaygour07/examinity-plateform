@@ -27,6 +27,7 @@ import {
   baselineAdminPermissionCodes,
   allAdminPermissionCodes,
   examManagementPermissionCodes,
+  questionBankFirstSlicePermissionCodes,
 } from "../src/roles/baseline-permissions";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -97,6 +98,12 @@ const permissionNames: Record<string, string> = {
   "exam.verify": "Verify examination content",
   "exam.publish": "Publish examination content",
   "exam.unpublish": "Unpublish examination content",
+
+  // Module 4 — Question Bank first API slice.
+  "question.read": "View question bank questions",
+  "question.create": "Create question bank questions",
+  "question.update": "Update draft question bank questions",
+  "question.delete": "Delete draft question bank questions",
 
   // Module 3 â€” CMS content management and workflow.
   "cms.content.create": "Create CMS content",
@@ -343,7 +350,7 @@ async function main() {
   // AUTHENTICATED_USER receives no administrative permissions.
   const grants: Record<string, readonly string[]> = {
     ADMIN: baselineAdminPermissionCodes,
-    SUPER_ADMIN: [...allAdminPermissionCodes, ...examManagementPermissionCodes],
+    SUPER_ADMIN: [...allAdminPermissionCodes, ...examManagementPermissionCodes, ...questionBankFirstSlicePermissionCodes],
   };
 
   console.info("Seeding role-permission grants…");
