@@ -73,6 +73,13 @@ export const AuditAction = {
   /** A feature flag was toggled on or off. */
   FEATURE_FLAG_CHANGED: "FEATURE_FLAG_CHANGED",
 
+  // Module 4 â€” Question Bank review.
+  QUESTION_REVIEW_ASSIGNED: "QUESTION_REVIEW_ASSIGNED",
+  QUESTION_REVIEW_CLAIMED: "QUESTION_REVIEW_CLAIMED",
+  QUESTION_REVIEWED: "QUESTION_REVIEWED",
+  QUESTION_CHANGES_REQUESTED: "QUESTION_CHANGES_REQUESTED",
+  QUESTION_REJECTED: "QUESTION_REJECTED",
+
   // ── Media ─────────────────────────────────────────────────────────────────
   /** A presigned upload URL was issued for a pending media asset. */
   MEDIA_UPLOAD_REQUESTED: "MEDIA_UPLOAD_REQUESTED",

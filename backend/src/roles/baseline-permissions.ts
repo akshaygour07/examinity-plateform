@@ -202,4 +202,11 @@ export const examManagementPermissionCodes = [
 
 /** Module 4 first-slice permissions. Workflow, catalogue, import and analytics
  * permissions are introduced with their owning submodules. */
-export const questionBankFirstSlicePermissionCodes = ["question.read", "question.create", "question.update", "question.delete"] as const;
+export const questionBankFirstSlicePermissionCodes = [
+  "question.read",
+  "question.create",
+  "question.update",
+  "question.delete",
+  "question.review",
+  "question.assign_reviewer",
+] as const;

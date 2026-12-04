@@ -990,6 +990,8 @@ model QuestionBankVersion {
   defaultMarks              Decimal                    @default(1) @map("default_marks") @db.Decimal(8, 2)
   defaultNegativeMarks      Decimal                    @default(0) @map("default_negative_marks") @db.Decimal(8, 2)
   status                    String                     @default("DRAFT") @db.VarChar(30)
+  reviewStatus              String                     @default("PENDING") @map("review_status") @db.VarChar(30)
+  assignedReviewerId        String?                    @map("assigned_reviewer_id") @db.Uuid
   createdBy                 String                     @map("created_by") @db.Uuid
   updatedBy                 String                     @map("updated_by") @db.Uuid
   rowVersion                Int                        @default(1) @map("row_version")
@@ -998,6 +1000,7 @@ model QuestionBankVersion {
   question                  QuestionBankQuestion       @relation(fields: [questionId], references: [id], onDelete: Restrict)
   languages                 QuestionBankLanguage[]
   classifications           QuestionBankClassification[]
+  reviews                   QuestionBankReview[]
 
   @@unique([questionId, versionNumber])
   @@index([status, updatedAt])
@@ -1042,6 +1045,22 @@ model QuestionBankClassification {
   @@index([subjectId])
   @@index([topicId])
   @@map("question_classifications")
+  @@schema("question_bank")
+}
+
+model QuestionBankReview {
+  id                        String              @id @default(uuid()) @db.Uuid
+  questionVersionId         String              @map("question_version_id") @db.Uuid
+  reviewerUserId            String              @map("reviewer_user_id") @db.Uuid
+  decision                  String              @db.VarChar(30)
+  comments                  String?
+  reviewedAt                DateTime            @default(now()) @map("reviewed_at") @db.Timestamptz(6)
+  createdAt                 DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  version                   QuestionBankVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
+
+  @@index([questionVersionId, reviewedAt(sort: Desc)])
+  @@index([reviewerUserId, reviewedAt(sort: Desc)])
+  @@map("question_reviews")
   @@schema("question_bank")
 }
 

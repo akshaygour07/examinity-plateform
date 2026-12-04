@@ -1,6 +1,6 @@
 # Module 4: Question Bank Management
 
-This document covers the implemented first slice of Module 4: question authoring, draft versions, language variants, protected previews, and search. Workflow, catalogue, imports, analytics, and downstream-consumer APIs remain separate Module 4 submodules and are not included in this slice.
+This document covers the implemented first slice of Module 4: question authoring, draft versions, language variants, protected previews, search, and question review. Lifecycle submission, approval, publication, catalogue, imports, analytics, and downstream-consumer APIs remain separate Module 4 work.
 
 ## Setup
 
@@ -39,6 +39,7 @@ Module 1 SUPER_ADMIN token + identity sync
       -> add or amend language variants
       -> validate and compare versions
       -> duplicate a draft or create a new draft version
+      -> submit (next lifecycle slice) -> review queue -> reviewer decision
 ```
 
 The create and update operations validate that the exam is active, the supplied cycle belongs to it, and the supplied subject/topic belongs to the same Module 2 examination hierarchy. M4 stores references only; it does not duplicate M2 taxonomy tables.
@@ -94,6 +95,33 @@ POST                  /question-bank/questions/:questionId/languages/:languageId
 
 The default language cannot be deleted. These endpoints operate only on the latest editable draft version; published-version editing is prohibited by the service layer.
 
+### 5. Review
+
+The Review submodule records reviewer assignment and immutable review history. Its migration is named `20261204110000_create_question_bank_review`.
+
+```text
+GET                   /question-bank/review-queue
+POST                  /question-bank/questions/:questionId/assign-reviewer
+POST                  /question-bank/questions/:questionId/claim-review
+POST                  /question-bank/questions/:questionId/reviews
+GET                   /question-bank/questions/:questionId/reviews
+POST                  /question-bank/questions/:questionId/request-changes
+POST                  /question-bank/questions/:questionId/reject
+```
+
+Review flow:
+
+```text
+SUBMITTED
+  -> assign or claim reviewer
+  -> UNDER_REVIEW
+  -> APPROVE_REVIEW (ready for the later Approval submodule)
+     | REQUEST_CHANGES -> CHANGES_REQUESTED
+     | REJECT          -> REJECTED
+```
+
+All review mutations require a `version_id`. `REQUEST_CHANGES` and `REJECT` require a non-empty comment. An assigned question can be decided only by that reviewer. The review APIs deliberately reject drafts: the upcoming lifecycle submission endpoint is responsible for moving a validated draft to `SUBMITTED`.
+
 ## Current first-slice API inventory
 
 | Area      | APIs |
@@ -102,7 +130,8 @@ The default language cannot be deleted. These endpoints operate only on the late
 | Search    |    1 |
 | Versions  |    5 |
 | Languages |    5 |
-| Total     |   19 |
+| Review    |    7 |
+| Total     |   26 |
 
 ## Postman variables
 

@@ -104,6 +104,8 @@ const permissionNames: Record<string, string> = {
   "question.create": "Create question bank questions",
   "question.update": "Update draft question bank questions",
   "question.delete": "Delete draft question bank questions",
+  "question.review": "Review question bank questions",
+  "question.assign_reviewer": "Assign question bank reviewers",
 
   // Module 3 â€” CMS content management and workflow.
   "cms.content.create": "Create CMS content",

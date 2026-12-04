@@ -277,6 +277,34 @@ const qbm = [
     ],
   },
   {
+    name: "04 - Review (requires submitted question)",
+    description:
+      "The Review APIs accept only a SUBMITTED version. The lifecycle submit endpoint is intentionally delivered in the next workflow slice. Set questionId and questionVersionId to a submitted test question before running a decision path; request-changes and reject require separate fresh submitted versions.",
+    item: [
+      questionRequest("Review queue", "GET", "/review-queue"),
+      questionRequest("Assign reviewer", "POST", "/questions/{{questionId}}/assign-reviewer", {
+        version_id: "{{questionVersionId}}",
+        reviewer_user_id: "{{userId}}",
+        comments: "Please verify the question and answer configuration.",
+      }),
+      questionRequest("Claim review", "POST", "/questions/{{questionId}}/claim-review", { version_id: "{{questionVersionId}}" }),
+      questionRequest("Submit approved review", "POST", "/questions/{{questionId}}/reviews", {
+        version_id: "{{questionVersionId}}",
+        decision: "APPROVE_REVIEW",
+        comments: "Academic accuracy verified.",
+      }),
+      questionRequest("Get review history", "GET", "/questions/{{questionId}}/reviews?version_id={{questionVersionId}}"),
+      questionRequest("Request changes", "POST", "/questions/{{questionId}}/request-changes", {
+        version_id: "{{questionVersionId}}",
+        comments: "Please clarify the explanation.",
+      }),
+      questionRequest("Reject question", "POST", "/questions/{{questionId}}/reject", {
+        version_id: "{{questionVersionId}}",
+        comments: "The question has an invalid answer configuration.",
+      }),
+    ],
+  },
+  {
     name: "99 - Cleanup",
     description:
       "Run only after the version and language requests. Deletes the draft test question through the supported soft-delete endpoint.",
