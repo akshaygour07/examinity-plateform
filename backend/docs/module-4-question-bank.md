@@ -1,6 +1,6 @@
 # Module 4: Question Bank Management
 
-This document covers the implemented first slice of Module 4: question authoring, draft versions, language variants, protected previews, search, and question review. Lifecycle submission, approval, publication, catalogue, imports, analytics, and downstream-consumer APIs remain separate Module 4 work.
+This document covers the implemented first slice of Module 4: question authoring, draft versions, language variants, protected previews, search, and the complete question workflow. Catalogue, imports, analytics, and downstream-consumer APIs remain separate Module 4 work.
 
 ## Setup
 
@@ -39,7 +39,7 @@ Module 1 SUPER_ADMIN token + identity sync
       -> add or amend language variants
       -> validate and compare versions
       -> duplicate a draft or create a new draft version
-      -> submit (next lifecycle slice) -> review queue -> reviewer decision
+      -> submit -> review queue -> reviewer decision -> approval -> publish or schedule
 ```
 
 The create and update operations validate that the exam is active, the supplied cycle belongs to it, and the supplied subject/topic belongs to the same Module 2 examination hierarchy. M4 stores references only; it does not duplicate M2 taxonomy tables.
@@ -95,7 +95,17 @@ POST                  /question-bank/questions/:questionId/languages/:languageId
 
 The default language cannot be deleted. These endpoints operate only on the latest editable draft version; published-version editing is prohibited by the service layer.
 
-### 5. Review
+### 5. Lifecycle
+
+```text
+POST                  /question-bank/questions/:questionId/submit
+POST                  /question-bank/questions/:questionId/retire
+POST                  /question-bank/questions/:questionId/restore
+```
+
+`submit` requires a draft or changes-requested version with valid language content and at least one taxonomy classification. `retire` is allowed only for the active published version. `restore` returns an eligible retired version to `APPROVED`, from where it can be published again.
+
+### 6. Review
 
 The Review submodule records reviewer assignment and immutable review history. Its migration is named `20261204110000_create_question_bank_review`.
 
@@ -120,18 +130,43 @@ SUBMITTED
      | REJECT          -> REJECTED
 ```
 
-All review mutations require a `version_id`. `REQUEST_CHANGES` and `REJECT` require a non-empty comment. An assigned question can be decided only by that reviewer. The review APIs deliberately reject drafts: the upcoming lifecycle submission endpoint is responsible for moving a validated draft to `SUBMITTED`.
+All review mutations require a `version_id`. `REQUEST_CHANGES` and `REJECT` require a non-empty comment. An assigned question can be decided only by that reviewer. Review APIs reject drafts; `submit` is responsible for moving a validated version to `SUBMITTED`.
+
+### 7. Approval
+
+```text
+GET                   /question-bank/approval-queue
+POST                  /question-bank/questions/:questionId/approve
+POST                  /question-bank/questions/:questionId/return-for-changes
+```
+
+Only an `APPROVE_REVIEW` version enters the approval queue. The approver must be different from the question creator. Approval moves the version to `APPROVED`; return-for-changes moves it to `CHANGES_REQUESTED` and requires a comment.
+
+### 8. Publication
+
+```text
+GET                   /question-bank/publication-queue
+POST                  /question-bank/questions/:questionId/publish
+POST                  /question-bank/questions/:questionId/schedule
+POST                  /question-bank/questions/:questionId/cancel-schedule
+POST                  /question-bank/questions/:questionId/unpublish
+```
+
+Only approved versions may be immediately published or scheduled. A question can have only one active scheduled or published publication. Cancelling a schedule or unpublishing returns the version to `APPROVED`. Unpublish requires a reason.
 
 ## Current first-slice API inventory
 
-| Area      | APIs |
-| --------- | ---: |
-| Questions |    8 |
-| Search    |    1 |
-| Versions  |    5 |
-| Languages |    5 |
-| Review    |    7 |
-| Total     |   26 |
+| Area        | APIs |
+| ----------- | ---: |
+| Questions   |    8 |
+| Search      |    1 |
+| Versions    |    5 |
+| Languages   |    5 |
+| Lifecycle   |    3 |
+| Review      |    7 |
+| Approval    |    3 |
+| Publication |    5 |
+| Total       |   37 |
 
 ## Postman variables
 
@@ -144,4 +179,4 @@ m2SyllabusSubjectId
 m2SyllabusTopicId
 ```
 
-Run its requests in folder order. If taxonomy values are absent, first create a complete active Module 2 examination and syllabus hierarchy.
+Run its requests in folder order. If taxonomy values are absent, first create a complete active Module 2 examination and syllabus hierarchy. The approval endpoint enforces separation of duties: use a second authorised administrator token for approval instead of the creator/reviewer token.

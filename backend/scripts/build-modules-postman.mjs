@@ -277,9 +277,22 @@ const qbm = [
     ],
   },
   {
-    name: "04 - Review (requires submitted question)",
+    name: "04 - Lifecycle",
     description:
-      "The Review APIs accept only a SUBMITTED version. The lifecycle submit endpoint is intentionally delivered in the next workflow slice. Set questionId and questionVersionId to a submitted test question before running a decision path; request-changes and reject require separate fresh submitted versions.",
+      "Submit a validated draft before entering review. Retirement and restoration require a currently published or retired question respectively.",
+    item: [
+      questionRequest("Submit question for review", "POST", "/questions/{{questionId}}/submit", {
+        version_id: "{{questionVersionId}}",
+        comments: "Submitted for academic review.",
+      }),
+      questionRequest("Retire published question", "POST", "/questions/{{questionId}}/retire", { reason: "Question content is outdated." }),
+      questionRequest("Restore retired question", "POST", "/questions/{{questionId}}/restore", { reason: "Question was revalidated." }),
+    ],
+  },
+  {
+    name: "05 - Review",
+    description:
+      "Set questionId and questionVersionId to a submitted test question before running a decision path. Request-changes and reject require separate fresh submitted versions.",
     item: [
       questionRequest("Review queue", "GET", "/review-queue"),
       questionRequest("Assign reviewer", "POST", "/questions/{{questionId}}/assign-reviewer", {
@@ -301,6 +314,45 @@ const qbm = [
       questionRequest("Reject question", "POST", "/questions/{{questionId}}/reject", {
         version_id: "{{questionVersionId}}",
         comments: "The question has an invalid answer configuration.",
+      }),
+    ],
+  },
+  {
+    name: "06 - Approval",
+    description:
+      "Use a second authorised administrator token for approval. The API rejects self-approval by the question creator. The question must have an APPROVE_REVIEW decision first.",
+    item: [
+      questionRequest("Approval queue", "GET", "/approval-queue"),
+      questionRequest("Approve reviewed question", "POST", "/questions/{{questionId}}/approve", {
+        version_id: "{{questionVersionId}}",
+        comments: "Approved for publication.",
+      }),
+      questionRequest("Return reviewed question for changes", "POST", "/questions/{{questionId}}/return-for-changes", {
+        version_id: "{{questionVersionId}}",
+        comments: "Please correct the explanation before approval.",
+      }),
+    ],
+  },
+  {
+    name: "07 - Publication",
+    description:
+      "Publication and scheduling require an approved version. Use separate approved test versions for immediate publish and scheduled-publication paths.",
+    item: [
+      questionRequest("Publication queue", "GET", "/publication-queue"),
+      questionRequest("Publish approved question", "POST", "/questions/{{questionId}}/publish", {
+        version_id: "{{questionVersionId}}",
+        comments: "Approved publication.",
+      }),
+      questionRequest("Schedule approved question", "POST", "/questions/{{questionId}}/schedule", {
+        version_id: "{{questionVersionId}}",
+        publish_at: "2030-01-01T10:00:00.000Z",
+        timezone: "Asia/Kolkata",
+      }),
+      questionRequest("Cancel scheduled publication", "POST", "/questions/{{questionId}}/cancel-schedule", {
+        comments: "Schedule is no longer required.",
+      }),
+      questionRequest("Unpublish question", "POST", "/questions/{{questionId}}/unpublish", {
+        reason: "Publication was withdrawn for correction.",
       }),
     ],
   },

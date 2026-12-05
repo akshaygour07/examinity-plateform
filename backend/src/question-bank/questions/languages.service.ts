@@ -27,8 +27,8 @@ export class LanguagesService {
           },
         }),
       };
-    } catch (error: any) {
-      if (error.code === "P2002")
+    } catch (error: unknown) {
+      if ((error as { code?: unknown }).code === "P2002")
         throw new ConflictException({ code: "QUESTION_INVALID_LANGUAGE", message: "This language variant already exists." });
       throw error;
     }

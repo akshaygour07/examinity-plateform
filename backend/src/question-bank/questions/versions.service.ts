@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "../../generated/prisma/client";
 import type { InternalPrincipal } from "../../auth/auth0.guard";
 import { PrismaService } from "../../database/prisma.service";

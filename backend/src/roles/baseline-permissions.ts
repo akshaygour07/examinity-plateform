@@ -207,6 +207,12 @@ export const questionBankFirstSlicePermissionCodes = [
   "question.create",
   "question.update",
   "question.delete",
+  "question.submit",
   "question.review",
   "question.assign_reviewer",
+  "question.approve",
+  "question.publish",
+  "question.schedule",
+  "question.retire",
+  "question.restore",
 ] as const;

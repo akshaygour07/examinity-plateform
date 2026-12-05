@@ -962,6 +962,7 @@ model QuestionBankQuestion {
   id                        String                @id @default(uuid()) @db.Uuid
   questionCode              String                @unique @map("question_code") @db.VarChar(40)
   status                    String                @default("DRAFT") @db.VarChar(30)
+  currentPublishedVersionId String?               @map("current_published_version_id") @db.Uuid
   createdBy                 String                @map("created_by") @db.Uuid
   updatedBy                 String                @map("updated_by") @db.Uuid
   rowVersion                Int                   @default(1) @map("row_version")
@@ -969,6 +970,7 @@ model QuestionBankQuestion {
   createdAt                 DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                 DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
   versions                  QuestionBankVersion[]
+  publications              QuestionBankPublication[]
 
   @@index([status, updatedAt])
   @@index([createdBy, createdAt])
@@ -991,6 +993,7 @@ model QuestionBankVersion {
   defaultNegativeMarks      Decimal                    @default(0) @map("default_negative_marks") @db.Decimal(8, 2)
   status                    String                     @default("DRAFT") @db.VarChar(30)
   reviewStatus              String                     @default("PENDING") @map("review_status") @db.VarChar(30)
+  approvalStatus            String                     @default("PENDING") @map("approval_status") @db.VarChar(30)
   assignedReviewerId        String?                    @map("assigned_reviewer_id") @db.Uuid
   createdBy                 String                     @map("created_by") @db.Uuid
   updatedBy                 String                     @map("updated_by") @db.Uuid
@@ -1001,6 +1004,8 @@ model QuestionBankVersion {
   languages                 QuestionBankLanguage[]
   classifications           QuestionBankClassification[]
   reviews                   QuestionBankReview[]
+  approvals                 QuestionBankApproval[]
+  publications              QuestionBankPublication[]
 
   @@unique([questionId, versionNumber])
   @@index([status, updatedAt])
@@ -1061,6 +1066,44 @@ model QuestionBankReview {
   @@index([questionVersionId, reviewedAt(sort: Desc)])
   @@index([reviewerUserId, reviewedAt(sort: Desc)])
   @@map("question_reviews")
+  @@schema("question_bank")
+}
+
+model QuestionBankApproval {
+  id                        String              @id @default(uuid()) @db.Uuid
+  questionVersionId         String              @map("question_version_id") @db.Uuid
+  approverUserId            String              @map("approver_user_id") @db.Uuid
+  decision                  String              @db.VarChar(30)
+  comments                  String?
+  decidedAt                 DateTime            @default(now()) @map("decided_at") @db.Timestamptz(6)
+  createdAt                 DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  version                   QuestionBankVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
+
+  @@index([questionVersionId, decidedAt(sort: Desc)])
+  @@index([approverUserId, decidedAt(sort: Desc)])
+  @@map("question_approvals")
+  @@schema("question_bank")
+}
+
+model QuestionBankPublication {
+  id                        String              @id @default(uuid()) @db.Uuid
+  questionId                String              @map("question_id") @db.Uuid
+  questionVersionId         String              @map("question_version_id") @db.Uuid
+  publicationStatus         String              @map("publication_status") @db.VarChar(30)
+  publishedByUserId         String?             @map("published_by_user_id") @db.Uuid
+  publishedAt               DateTime?           @map("published_at") @db.Timestamptz(6)
+  scheduledAt               DateTime?           @map("scheduled_at") @db.Timestamptz(6)
+  cancelledAt               DateTime?           @map("cancelled_at") @db.Timestamptz(6)
+  cancellationReason        String?             @map("cancellation_reason")
+  retiredAt                 DateTime?           @map("retired_at") @db.Timestamptz(6)
+  retirementReason          String?             @map("retirement_reason")
+  createdAt                 DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  question                  QuestionBankQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  version                   QuestionBankVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
+
+  @@index([publicationStatus, scheduledAt])
+  @@index([questionId, publishedAt(sort: Desc)])
+  @@map("question_publications")
   @@schema("question_bank")
 }
 

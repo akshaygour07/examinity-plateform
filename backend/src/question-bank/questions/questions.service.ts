@@ -3,14 +3,22 @@ import type { Prisma } from "../../generated/prisma/client";
 import { AuditService } from "../../audit/audit.service";
 import type { InternalPrincipal } from "../../auth/auth0.guard";
 import { PrismaService } from "../../database/prisma.service";
-import { QuestionsRepository, questionDetailInclude } from "./questions.repository";
 import { CreateQuestionDto, ListQuestionsDto, UpdateQuestionDto } from "./dto/questions.dto";
+
+const questionDetailInclude = {
+  versions: {
+    orderBy: { versionNumber: "desc" as const },
+    include: {
+      languages: { orderBy: { languageCode: "asc" as const } },
+      classifications: { orderBy: { createdAt: "asc" as const } },
+    },
+  },
+};
 
 @Injectable()
 export class QuestionsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly repository: QuestionsRepository,
     private readonly audit: AuditService,
   ) {}
 
@@ -202,7 +210,11 @@ export class QuestionsService {
         ...question,
         versions: question.versions.map((version) => ({
           ...version,
-          languages: version.languages.map(({ answer: _answer, ...language }) => language),
+          languages: version.languages.map((item) => {
+            const language = { ...item } as { answer?: unknown } & Omit<typeof item, "answer">;
+            delete language.answer;
+            return language;
+          }),
         })),
       },
     };
@@ -253,7 +265,10 @@ export class QuestionsService {
   }
 
   private async mustFind(id: string) {
-    const question = await this.repository.findDetail(id);
+    const question = await this.prisma.questionBankQuestion.findFirst({
+      where: { id, deletedAt: null },
+      include: questionDetailInclude,
+    });
     if (!question) throw new NotFoundException({ code: "QUESTION_NOT_FOUND", message: "The question was not found." });
     return question;
   }
