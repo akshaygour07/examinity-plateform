@@ -1,6 +1,6 @@
 # Module 4: Question Bank Management
 
-This document covers the implemented first slice of Module 4: question authoring, draft versions, language variants, protected previews, search, and the complete question workflow. Catalogue, imports, analytics, and downstream-consumer APIs remain separate Module 4 work.
+This document covers the implemented Module 4 slices: question authoring, versions, language variants, workflow, catalog, and imports. Analytics and downstream-consumer APIs remain separate Module 4 work.
 
 ## Setup
 
@@ -154,6 +154,34 @@ POST                  /question-bank/questions/:questionId/unpublish
 
 Only approved versions may be immediately published or scheduled. A question can have only one active scheduled or published publication. Cancelling a schedule or unpublishing returns the version to `APPROVED`. Unpublish requires a reason.
 
+### 9. Catalog
+
+```text
+GET                   /question-bank/question-types
+GET                   /question-bank/difficulty-levels
+GET                   /question-bank/cognitive-levels
+GET                   /question-bank/source-types
+GET|POST              /question-bank/tags
+PATCH|DELETE          /question-bank/tags/:tagId
+```
+
+Tags are normalized case-insensitively. Deleting a tag deactivates it and preserves any historical mapping.
+
+### 10. Bulk imports
+
+```text
+GET                   /question-bank/imports/templates
+POST|GET              /question-bank/imports
+GET                   /question-bank/imports/:jobId
+POST                  /question-bank/imports/:jobId/validate
+GET                   /question-bank/imports/:jobId/errors
+GET                   /question-bank/imports/:jobId/preview
+POST                  /question-bank/imports/:jobId/confirm
+POST                  /question-bank/imports/:jobId/retry
+```
+
+Import flow: create a job using an available M1 Media asset, format, idempotency key, and staged rows → validate → inspect preview/errors → confirm valid rows as drafts. CSV, XLSX, and JSON are supported job formats.
+
 ## Current first-slice API inventory
 
 | Area        | APIs |
@@ -166,7 +194,9 @@ Only approved versions may be immediately published or scheduled. A question can
 | Review      |    7 |
 | Approval    |    3 |
 | Publication |    5 |
-| Total       |   37 |
+| Catalog     |    8 |
+| Imports     |    9 |
+| Total       |   54 |
 
 ## Postman variables
 

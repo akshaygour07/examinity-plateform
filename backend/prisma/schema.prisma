@@ -1006,12 +1006,83 @@ model QuestionBankVersion {
   reviews                   QuestionBankReview[]
   approvals                 QuestionBankApproval[]
   publications              QuestionBankPublication[]
+  tagMappings               QuestionBankTagMapping[]
 
   @@unique([questionId, versionNumber])
   @@index([status, updatedAt])
   @@index([questionType, status])
   @@index([difficulty, status])
   @@map("question_versions")
+  @@schema("question_bank")
+}
+
+model QuestionBankTag {
+  id                        String                      @id @default(uuid()) @db.Uuid
+  name                      String                      @db.VarChar(150)
+  normalizedName            String                      @unique @map("normalized_name") @db.VarChar(150)
+  description               String?
+  active                    Boolean                     @default(true)
+  createdBy                 String                      @map("created_by") @db.Uuid
+  createdAt                 DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  mappings                  QuestionBankTagMapping[]
+
+  @@index([active, name])
+  @@map("tags")
+  @@schema("question_bank")
+}
+
+model QuestionBankTagMapping {
+  questionVersionId         String              @map("question_version_id") @db.Uuid
+  tagId                     String              @map("tag_id") @db.Uuid
+  createdAt                 DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  version                   QuestionBankVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
+  tag                       QuestionBankTag     @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([questionVersionId, tagId])
+  @@index([tagId])
+  @@map("question_tag_mappings")
+  @@schema("question_bank")
+}
+
+model QuestionBankImportJob {
+  id                        String                         @id @default(uuid()) @db.Uuid
+  fileMediaId               String                         @map("file_media_id") @db.Uuid
+  fileName                  String                         @map("file_name") @db.VarChar(255)
+  importFormat              String                         @map("import_format") @db.VarChar(20)
+  idempotencyKey            String                         @unique @map("idempotency_key") @db.VarChar(150)
+  status                    String                         @default("UPLOADED") @db.VarChar(40)
+  totalRows                 Int                            @default(0) @map("total_rows")
+  validRows                 Int                            @default(0) @map("valid_rows")
+  invalidRows               Int                            @default(0) @map("invalid_rows")
+  duplicateRows             Int                            @default(0) @map("duplicate_rows")
+  createdQuestions          Int                            @default(0) @map("created_questions")
+  initiatedBy               String                         @map("initiated_by") @db.Uuid
+  startedAt                 DateTime?                      @map("started_at") @db.Timestamptz(6)
+  completedAt               DateTime?                      @map("completed_at") @db.Timestamptz(6)
+  createdAt                 DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  records                   QuestionBankImportStagingRecord[]
+
+  @@index([status, createdAt])
+  @@map("import_jobs")
+  @@schema("question_bank")
+}
+
+model QuestionBankImportStagingRecord {
+  id                        String                 @id @default(uuid()) @db.Uuid
+  importJobId               String                 @map("import_job_id") @db.Uuid
+  rowNumber                 Int                    @map("row_number")
+  rawData                   Json                   @map("raw_data") @db.JsonB
+  normalizedData            Json?                  @map("normalized_data") @db.JsonB
+  validationStatus          String                 @default("PENDING") @map("validation_status") @db.VarChar(30)
+  errorsJson                Json?                  @map("errors_json") @db.JsonB
+  createdQuestionId         String?                @map("created_question_id") @db.Uuid
+  createdAt                 DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  job                       QuestionBankImportJob  @relation(fields: [importJobId], references: [id], onDelete: Restrict)
+
+  @@unique([importJobId, rowNumber])
+  @@index([importJobId, validationStatus])
+  @@map("import_staging_records")
   @@schema("question_bank")
 }
 

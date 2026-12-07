@@ -112,6 +112,8 @@ const permissionNames: Record<string, string> = {
   "question.schedule": "Schedule question bank publication",
   "question.retire": "Retire published question bank questions",
   "question.restore": "Restore eligible retired question bank questions",
+  "question.configure": "Configure question bank catalogues",
+  "question.import": "Import question bank questions",
 
   // Module 3 â€” CMS content management and workflow.
   "cms.content.create": "Create CMS content",

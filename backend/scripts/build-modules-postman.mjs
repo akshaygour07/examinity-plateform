@@ -357,6 +357,49 @@ const qbm = [
     ],
   },
   {
+    name: "08 - Catalog",
+    item: [
+      questionRequest("List question types", "GET", "/question-types"),
+      questionRequest("List difficulty levels", "GET", "/difficulty-levels"),
+      questionRequest("List cognitive levels", "GET", "/cognitive-levels"),
+      questionRequest("List source types", "GET", "/source-types"),
+      questionRequest("List tags", "GET", "/tags?page=1&limit=25"),
+      questionRequest("Create tag", "POST", "/tags", { name: "Postman catalog tag", description: "Created by Module 4 Postman flow." }, [
+        "pm.response.to.have.status(201);",
+        "pm.environment.set('questionTagId', pm.response.json().data.id);",
+      ]),
+      questionRequest("Update tag", "PATCH", "/tags/{{questionTagId}}", { name: "Updated Postman catalog tag" }),
+      questionRequest("Deactivate tag", "DELETE", "/tags/{{questionTagId}}"),
+    ],
+  },
+  {
+    name: "09 - Imports",
+    description: "Create a completed M1 media asset and set mediaId before use.",
+    item: [
+      questionRequest("Import templates", "GET", "/imports/templates"),
+      questionRequest(
+        "Create import job",
+        "POST",
+        "/imports",
+        {
+          file_media_id: "{{mediaId}}",
+          file_name: "questions.json",
+          import_format: "JSON",
+          idempotency_key: "qbm-postman-import-001",
+          rows: [{ raw_data: { question_type: "MCQ_SINGLE", primary_language: "en-IN", difficulty: "EASY", source_type: "ORIGINAL" } }],
+        },
+        ["pm.response.to.have.status(201);", "pm.environment.set('questionImportJobId', pm.response.json().data.id);"],
+      ),
+      questionRequest("List import jobs", "GET", "/imports"),
+      questionRequest("Get import job", "GET", "/imports/{{questionImportJobId}}"),
+      questionRequest("Validate import", "POST", "/imports/{{questionImportJobId}}/validate"),
+      questionRequest("Get import errors", "GET", "/imports/{{questionImportJobId}}/errors"),
+      questionRequest("Preview import", "GET", "/imports/{{questionImportJobId}}/preview"),
+      questionRequest("Confirm import", "POST", "/imports/{{questionImportJobId}}/confirm"),
+      questionRequest("Retry import", "POST", "/imports/{{questionImportJobId}}/retry"),
+    ],
+  },
+  {
     name: "99 - Cleanup",
     description:
       "Run only after the version and language requests. Deletes the draft test question through the supported soft-delete endpoint.",

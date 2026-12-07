@@ -215,4 +215,6 @@ export const questionBankFirstSlicePermissionCodes = [
   "question.schedule",
   "question.retire",
   "question.restore",
+  "question.configure",
+  "question.import",
 ] as const;
