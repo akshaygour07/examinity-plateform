@@ -248,6 +248,7 @@ const qbm = [
       questionRequest("Create a new version", "POST", "/questions/{{questionId}}/versions", { source_version_id: "{{questionVersionId}}" }),
       questionRequest("Compare version", "GET", "/questions/{{questionId}}/versions/{{questionVersionId}}/diff"),
       questionRequest("Validate version", "POST", "/questions/{{questionId}}/versions/{{questionVersionId}}/validate"),
+      questionRequest("Get protected authoring version", "GET", "/questions/{{questionId}}/versions/{{questionVersionId}}/authoring"),
     ],
   },
   {
@@ -339,6 +340,9 @@ const qbm = [
       "Publication and scheduling require an approved version. Use separate approved test versions for immediate publish and scheduled-publication paths.",
     item: [
       questionRequest("Publication queue", "GET", "/publication-queue"),
+      questionRequest("Published questions", "GET", "/published"),
+      questionRequest("Scheduled questions", "GET", "/scheduled"),
+      questionRequest("Retired questions", "GET", "/retired"),
       questionRequest("Publish approved question", "POST", "/questions/{{questionId}}/publish", {
         version_id: "{{questionVersionId}}",
         comments: "Approved publication.",
@@ -400,6 +404,41 @@ const qbm = [
     ],
   },
   {
+    name: "10 - Analytics",
+    description:
+      "Read-only Question Bank metrics. These requests require question.read and need no setup beyond existing Question Bank data.",
+    item: [
+      questionRequest("Analytics overview", "GET", "/analytics/overview"),
+      questionRequest("Analytics dashboard", "GET", "/analytics/dashboard"),
+      questionRequest("Analytics by exam", "GET", "/analytics/by-exam"),
+      questionRequest("Analytics by subject", "GET", "/analytics/by-subject"),
+      questionRequest("Analytics by topic", "GET", "/analytics/by-topic"),
+      questionRequest("Analytics by type", "GET", "/analytics/by-type"),
+      questionRequest("Analytics by difficulty", "GET", "/analytics/by-difficulty"),
+      questionRequest("Analytics by language", "GET", "/analytics/by-language"),
+      questionRequest("Analytics lifecycle", "GET", "/analytics/lifecycle"),
+    ],
+  },
+  {
+    name: "11 - Downstream consumers",
+    description:
+      "Server-to-server APIs requiring question.consume. These return answer configuration only to explicitly authorized consumers.",
+    item: [
+      questionRequest("Resolve current published question", "GET", "/published/questions/{{questionId}}"),
+      questionRequest("Resolve published historical version", "GET", "/published/questions/{{questionId}}/versions/{{questionVersionId}}"),
+      questionRequest("Bulk resolve published versions", "POST", "/published/questions/bulk-resolve", {
+        references: [{ question_id: "{{questionId}}", version_id: "{{questionVersionId}}" }],
+      }),
+      questionRequest("Register question usage", "POST", "/question-usages", {
+        question_id: "{{questionId}}",
+        version_id: "{{questionVersionId}}",
+        consumer_module: "ASSESSMENT",
+        consumer_object_id: "postman-assessment-001",
+        consumer_object_type: "ASSESSMENT",
+      }),
+    ],
+  },
+  {
     name: "99 - Cleanup",
     description:
       "Run only after the version and language requests. Deletes the draft test question through the supported soft-delete endpoint.",
@@ -435,7 +474,7 @@ const collection = {
     },
     {
       name: "Module 4 - Question Bank",
-      description: "Implemented Question Bank first slice: protected draft authoring, versions, language variants, preview, and search.",
+      description: "Complete Module 4 Question Bank API collection: authoring, workflow, catalog, imports, and analytics.",
       item: qbm,
     },
   ],

@@ -7,9 +7,10 @@ import { QuestionsService } from "./questions.service";
 import { SearchController } from "./search.controller";
 import { VersionsController } from "./versions.controller";
 import { VersionsService } from "./versions.service";
+import { QuestionBankIntegrationsModule } from "../integrations/integrations.module";
 
 @Module({
-  imports: [AuditModule],
+  imports: [AuditModule, QuestionBankIntegrationsModule],
   controllers: [QuestionsController, VersionsController, LanguagesController, SearchController],
   providers: [QuestionsService, VersionsService, LanguagesService],
 })

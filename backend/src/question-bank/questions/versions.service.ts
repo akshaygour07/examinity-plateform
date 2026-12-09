@@ -4,16 +4,20 @@ import type { InternalPrincipal } from "../../auth/auth0.guard";
 import { PrismaService } from "../../database/prisma.service";
 import { CreateVersionDto } from "./dto/questions.dto";
 
-const include = { languages: true, classifications: true };
+const include = { languages: true, classifications: true, tagMappings: true, mediaReferences: true };
 
 @Injectable()
 export class VersionsService {
   constructor(private readonly prisma: PrismaService) {}
   async list(questionId: string) {
     await this.question(questionId);
-    return { data: await this.prisma.questionBankVersion.findMany({ where: { questionId }, include, orderBy: { versionNumber: "desc" } }) };
+    const versions = await this.prisma.questionBankVersion.findMany({ where: { questionId }, include, orderBy: { versionNumber: "desc" } });
+    return { data: versions.map((version) => this.redactAnswers(version)) };
   }
   async get(questionId: string, versionId: string) {
+    return { data: this.redactAnswers(await this.version(questionId, versionId)) };
+  }
+  async authoring(questionId: string, versionId: string) {
     return { data: await this.version(questionId, versionId) };
   }
   async create(questionId: string, dto: CreateVersionDto, actor: InternalPrincipal) {
@@ -24,7 +28,7 @@ export class VersionsService {
     if (!source) throw new NotFoundException({ code: "QUESTION_VERSION_NOT_FOUND", message: "No source version was found." });
     const version = await this.prisma.$transaction(async (tx) => {
       const count = await tx.questionBankVersion.count({ where: { questionId } });
-      return tx.questionBankVersion.create({
+      const created = await tx.questionBankVersion.create({
         data: {
           questionId,
           versionNumber: count + 1,
@@ -59,9 +63,25 @@ export class VersionsService {
               isPrimary: item.isPrimary,
             })),
           },
+          tagMappings: source.tagMappings.length ? { create: source.tagMappings.map((item) => ({ tagId: item.tagId })) } : undefined,
+          mediaReferences: source.mediaReferences.length
+            ? {
+                create: source.mediaReferences.map((item) => ({
+                  mediaAssetId: item.mediaAssetId,
+                  placement: item.placement,
+                  alternativeText: item.alternativeText,
+                  displayOrder: item.displayOrder,
+                })),
+              }
+            : undefined,
         },
         include,
       });
+      await tx.questionBankQuestion.update({
+        where: { id: questionId },
+        data: { status: "DRAFT", currentWorkingVersionId: created.id, updatedBy: actor.id, rowVersion: { increment: 1 } },
+      });
+      return created;
     });
     return { data: version };
   }
@@ -72,8 +92,8 @@ export class VersionsService {
       : await this.prisma.questionBankVersion.findFirst({ where: { questionId, versionNumber: current.versionNumber - 1 }, include });
     return {
       data: {
-        version: current,
-        compared_with: previous ?? null,
+        version: this.redactAnswers(current),
+        compared_with: previous ? this.redactAnswers(previous) : null,
         changed: previous ? JSON.stringify(current) !== JSON.stringify(previous) : true,
       },
     };
@@ -99,5 +119,15 @@ export class VersionsService {
     const item = await this.prisma.questionBankVersion.findFirst({ where: { id, questionId }, include });
     if (!item) throw new NotFoundException({ code: "QUESTION_VERSION_NOT_FOUND", message: "The question version was not found." });
     return item;
+  }
+  private redactAnswers<T extends { languages: unknown[] }>(version: T) {
+    return {
+      ...version,
+      languages: version.languages.map((language) => {
+        const safe = { ...(language as Record<string, unknown>) };
+        delete safe.answer;
+        return safe;
+      }),
+    };
   }
 }

@@ -398,6 +398,8 @@ export class MediaService {
         throw new NotFoundException({ code: "media_not_found", message: "The media asset was not found." });
       if (asset.uploadedBy !== actor.id && !actor.roles.includes("SUPER_ADMIN"))
         throw new ForbiddenException({ code: "media_owner_required", message: "You are not authorized to delete this media asset." });
+      if (await tx.questionBankMediaReference.count({ where: { mediaAssetId: id } }))
+        throw new ConflictException({ code: "media_in_use", message: "A media asset referenced by a question cannot be deleted." });
       const updated = await tx.mediaAsset.update({ where: { id }, data: { status: "DELETED" } });
       await this.audit.record(
         {

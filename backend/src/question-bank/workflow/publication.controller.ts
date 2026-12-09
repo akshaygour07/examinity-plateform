@@ -19,6 +19,16 @@ export class QuestionPublicationController {
     return this.service.publicationQueue();
   }
 
+  @Get("published") @RequirePermissions("question.read") published() {
+    return this.service.lifecycleList("PUBLISHED");
+  }
+  @Get("scheduled") @RequirePermissions("question.read") scheduled() {
+    return this.service.lifecycleList("SCHEDULED");
+  }
+  @Get("retired") @RequirePermissions("question.read") retired() {
+    return this.service.lifecycleList("RETIRED");
+  }
+
   @Post("questions/:questionId/publish")
   @RequirePermissions("question.publish")
   publish(@Param("questionId", ParseUUIDPipe) questionId: string, @Body() dto: PublishQuestionDto, @Req() request: AuthenticatedRequest) {

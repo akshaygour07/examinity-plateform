@@ -5,8 +5,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
 const database = new URL(databaseUrl);
-if (database.pathname.replace(/^\//, "") !== "examinity")
-  throw new Error("The client-demo fixture is restricted to the dedicated examinity database.");
+if (!decodeURIComponent(database.pathname.replace(/^\//, ""))) throw new Error("DATABASE_URL must include a database name.");
 if (process.env.NODE_ENV === "production") throw new Error("Client-demo fixtures are disabled in production.");
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });

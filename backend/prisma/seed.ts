@@ -114,6 +114,8 @@ const permissionNames: Record<string, string> = {
   "question.restore": "Restore eligible retired question bank questions",
   "question.configure": "Configure question bank catalogues",
   "question.import": "Import question bank questions",
+  "question.answer.read": "View protected question answers for authorized authoring and server-side consumers",
+  "question.consume": "Resolve published question versions for downstream consumers",
 
   // Module 3 â€” CMS content management and workflow.
   "cms.content.create": "Create CMS content",

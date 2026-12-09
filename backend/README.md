@@ -59,7 +59,7 @@ For the bundled local stack, configure the values required by `docker-compose.ym
 docker compose up --build
 ```
 
-The API listens on `http://localhost:4000` by default.
+The API listens on the port configured by `API_PORT` in `.env` (4000 by default). If that port is already in use, stop the other API process or choose an available port and update both `API_PORT` and `API_BASE_URL` in `.env` to match.
 
 ## API and health endpoints
 

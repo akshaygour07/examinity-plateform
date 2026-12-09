@@ -57,7 +57,17 @@ async function bootstrap() {
   SwaggerModule.setup("api/docs", app, SwaggerModule.createDocument(app, openApiConfig, { ignoreGlobalPrefix: false }));
   app.enableShutdownHooks();
   const port = Number(process.env.API_PORT ?? 4000);
-  await app.listen(port, "0.0.0.0");
+  try {
+    await app.listen(port, "0.0.0.0");
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "EADDRINUSE") {
+      console.error(`API_PORT ${port} is already in use. Stop the other API process or set API_PORT to an available port in .env.`);
+      await app.close();
+      process.exitCode = 1;
+      return;
+    }
+    throw error;
+  }
 }
 
 void bootstrap();

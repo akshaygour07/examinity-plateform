@@ -1,35 +1,61 @@
+import "dotenv/config";
 import { spawn } from "node:child_process";
 import { Client } from "pg";
 import { setTimeout as delay } from "node:timers/promises";
 
-const adminUrl = "postgresql://postgres:admin@localhost:5432/postgres";
-const demoUrl = "postgresql://postgres:admin@localhost:5432/examinity?schema=public";
+function requiredEnv(name) {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`Missing required .env setting: ${name}`);
+  return value;
+}
+
+function envOrDefault(name, fallback) {
+  return process.env[name]?.trim() || fallback;
+}
+
+const demoUrl = requiredEnv("DATABASE_URL");
+const databaseUrl = new URL(demoUrl);
+const databaseName = decodeURIComponent(databaseUrl.pathname.replace(/^\//, ""));
+if (!databaseName) throw new Error("DATABASE_URL must include a database name.");
+const apiUrl = envOrDefault("API_BASE_URL", "http://localhost:4000").replace(/\/$/, "");
+const issuerUrl = envOrDefault("DEV_MOCK_AUTH_BASE_URL", "http://127.0.0.1:4011").replace(/\/$/, "");
+const issuerAddress = new URL(issuerUrl);
 const env = {
   ...process.env,
   DATABASE_URL: demoUrl,
-  AUTH0_ISSUER_BASE_URL: "http://127.0.0.1:4011/",
-  API_AUDIENCE: "https://examinity-backend-api",
-  AUTH0_CLAIM_NAMESPACE: process.env.AUTH0_CLAIM_NAMESPACE || "https://examinity.in/",
-  AUTH0_ADMIN_CLIENT_ID: process.env.AUTH0_ADMIN_CLIENT_ID || "local-admin-client-id",
-  STORAGE_ENDPOINT: "local",
-  TERMS_VERSION: "v1",
-  NODE_ENV: "development",
-  API_PORT: "4000",
-  CORS_ORIGINS: "http://localhost:3000",
+  AUTH0_ISSUER_BASE_URL: `${issuerUrl}/`,
+  API_AUDIENCE: envOrDefault("API_AUDIENCE", "https://api.examinity.local"),
+  AUTH0_CLAIM_NAMESPACE: envOrDefault("AUTH0_CLAIM_NAMESPACE", "https://examinity.in/"),
+  AUTH0_ADMIN_CLIENT_ID: envOrDefault("AUTH0_ADMIN_CLIENT_ID", "local-admin-client-id"),
+  DEV_MOCK_AUTH_PORT: issuerAddress.port || (issuerAddress.protocol === "https:" ? "443" : "80"),
+  STORAGE_ENDPOINT: process.env.STORAGE_ENDPOINT || "local",
+  TERMS_VERSION: process.env.TERMS_VERSION || "v1",
+  NODE_ENV: process.env.NODE_ENV || "development",
 };
-const issuerUrl = "http://127.0.0.1:4011";
-const apiUrl = "http://localhost:4000";
 const children = [];
 let reusedExistingApi = false;
 const pnpm = (...args) => ["pnpm", "--config.verify-deps-before-run=false", ...args];
 
 async function ensureDatabase() {
-  const client = new Client({ connectionString: adminUrl });
+  // Normal operation uses the database named by DATABASE_URL directly. Database
+  // creation is opt-in because hosted PostgreSQL users usually cannot connect to
+  // a separate postgres maintenance database.
+  if (process.env.CLIENT_DEMO_CREATE_DATABASE !== "true") {
+    console.log(`Using PostgreSQL database ${databaseName} from DATABASE_URL.`);
+    return;
+  }
+  const adminConnection = new URL(demoUrl);
+  adminConnection.pathname = "/postgres";
+  adminConnection.search = "";
+  const client = new Client({ connectionString: process.env.POSTGRES_ADMIN_URL || adminConnection.toString() });
   await client.connect();
-  const found = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", ["examinity"]);
-  if (found.rowCount === 0) await client.query("CREATE DATABASE examinity");
+  const found = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [databaseName]);
+  if (found.rowCount === 0) {
+    const quotedDatabaseName = `"${databaseName.replaceAll('"', '""')}"`;
+    await client.query(`CREATE DATABASE ${quotedDatabaseName}`);
+  }
   await client.end();
-  console.log("PostgreSQL database examinity is ready (career_guidance was not changed).");
+  console.log(`PostgreSQL database ${databaseName} is ready.`);
 }
 
 function run(command, args) {
@@ -140,7 +166,7 @@ async function main() {
   if (sync.status >= 400) {
     if (reusedExistingApi && sync.status === 503 && sync.body?.error?.code === "auth_keys_unavailable")
       throw new Error(
-        "The API already running on port 4000 is not configured for the local mock issuer (http://127.0.0.1:4011/). Stop that API, then run `corepack pnpm client:demo` again without starting `pnpm start` or `pnpm start:dev` separately. The demo will start the API with its required mock configuration.",
+        `The API already running at ${apiUrl} is not configured for the local mock issuer (${issuerUrl}/). Stop that API, then run \`corepack pnpm client:demo\` again without starting \`pnpm start\` or \`pnpm start:dev\` separately. The demo will start the API with its required mock configuration.`,
       );
     throw new Error("Could not sync the local mock admin; see API response above.");
   }
@@ -169,8 +195,8 @@ async function main() {
   if (!me.body?.data?.roles?.includes("SUPER_ADMIN")) throw new Error("Local mock identity is not SUPER_ADMIN after bootstrap.");
   const userId = me.body?.data?.user?.id;
   console.log("Client demo is running.");
-  console.log("Swagger: http://localhost:4000/api/docs");
-  console.log("Health:  http://localhost:4000/health/ready");
+  console.log(`Swagger: ${apiUrl}/api/docs`);
+  console.log(`Health:  ${apiUrl}/health/ready`);
   console.log(`Current user: ${userId}`);
   console.log("Postman: postman/Examinity-Module-1-Frozen-API.postman_collection.json");
   console.log(

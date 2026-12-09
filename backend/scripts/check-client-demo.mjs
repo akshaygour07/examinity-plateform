@@ -1,7 +1,19 @@
+import "dotenv/config";
 import { randomUUID } from "node:crypto";
 
-const issuer = "http://127.0.0.1:4011";
-const api = "http://localhost:4000/api/v1";
+function requiredEnv(name) {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`Missing required .env setting: ${name}`);
+  return value;
+}
+
+function envOrDefault(name, fallback) {
+  return process.env[name]?.trim() || fallback;
+}
+
+const issuer = envOrDefault("DEV_MOCK_AUTH_BASE_URL", "http://127.0.0.1:4011").replace(/\/$/, "");
+const apiBase = envOrDefault("API_BASE_URL", "http://localhost:4000").replace(/\/$/, "");
+const api = `${apiBase}/api/v1`;
 
 async function call(method, path, token, body, headers = {}) {
   const response = await fetch(`${api}${path}`, {
@@ -69,10 +81,10 @@ async function main() {
     passwordlessToken("email", { email: "email.demo@example.test" }),
     passwordlessToken("sms", { phone_number: "+15555550123" }),
   ]);
-  const live = await fetch("http://localhost:4000/health/live");
+  const live = await fetch(`${apiBase}/health/live`);
   if (!live.ok) throw new Error("API liveness is unavailable");
   console.log(`GET /health/live -> ${live.status}`);
-  const ready = await fetch("http://localhost:4000/health/ready");
+  const ready = await fetch(`${apiBase}/health/ready`);
   if (!ready.ok) throw new Error(`API readiness is unavailable (${ready.status})`);
   console.log(`GET /health/ready -> ${ready.status}`);
 

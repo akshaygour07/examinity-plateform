@@ -47,6 +47,13 @@ export class LanguagePayloadDto {
   @IsOptional() @IsObject() solution?: Record<string, unknown>;
 }
 
+export class QuestionMediaReferenceDto {
+  @IsUUID() media_asset_id!: string;
+  @IsOptional() @IsString() @MaxLength(40) placement?: string;
+  @IsOptional() @IsString() @MaxLength(2000) alternative_text?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) display_order?: number;
+}
+
 export class CreateQuestionDto {
   @IsIn(QUESTION_TYPES) question_type!: string;
   @Matches(/^[a-z]{2,3}-[A-Z]{2}$/) primary_language!: string;
@@ -69,6 +76,13 @@ export class CreateQuestionDto {
   @ValidateNested({ each: true })
   @Type(() => ClassificationDto)
   classifications!: ClassificationDto[];
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID("4", { each: true }) tag_ids?: string[];
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => QuestionMediaReferenceDto)
+  media_references?: QuestionMediaReferenceDto[];
 }
 
 export class UpdateQuestionDto extends CreateQuestionDto {

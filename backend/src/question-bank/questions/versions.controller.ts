@@ -29,6 +29,12 @@ export class VersionsController {
   ) {
     return this.service.get(questionId, versionId);
   }
+  @Get(":versionId/authoring") @RequirePermissions("question.answer.read") authoring(
+    @Param("questionId", ParseUUIDPipe) questionId: string,
+    @Param("versionId", ParseUUIDPipe) versionId: string,
+  ) {
+    return this.service.authoring(questionId, versionId);
+  }
   @Get(":versionId/diff") @RequirePermissions("question.read") diff(
     @Param("questionId", ParseUUIDPipe) questionId: string,
     @Param("versionId", ParseUUIDPipe) versionId: string,

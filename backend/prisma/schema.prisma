@@ -963,17 +963,23 @@ model QuestionBankQuestion {
   questionCode              String                @unique @map("question_code") @db.VarChar(40)
   status                    String                @default("DRAFT") @db.VarChar(30)
   currentPublishedVersionId String?               @map("current_published_version_id") @db.Uuid
+  currentWorkingVersionId   String?               @map("current_working_version_id") @db.Uuid
   createdBy                 String                @map("created_by") @db.Uuid
   updatedBy                 String                @map("updated_by") @db.Uuid
   rowVersion                Int                   @default(1) @map("row_version")
   deletedAt                 DateTime?             @map("deleted_at") @db.Timestamptz(6)
+  retiredAt                 DateTime?             @map("retired_at") @db.Timestamptz(6)
+  retiredBy                 String?               @map("retired_by") @db.Uuid
+  retirementReason          String?               @map("retirement_reason")
   createdAt                 DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                 DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
   versions                  QuestionBankVersion[]
   publications              QuestionBankPublication[]
+  usages                    QuestionBankUsage[]
 
   @@index([status, updatedAt])
   @@index([createdBy, createdAt])
+  @@index([currentPublishedVersionId])
   @@map("questions")
   @@schema("question_bank")
 }
@@ -995,6 +1001,12 @@ model QuestionBankVersion {
   reviewStatus              String                     @default("PENDING") @map("review_status") @db.VarChar(30)
   approvalStatus            String                     @default("PENDING") @map("approval_status") @db.VarChar(30)
   assignedReviewerId        String?                    @map("assigned_reviewer_id") @db.Uuid
+  workflowReferenceId       String?                    @map("workflow_reference_id") @db.Uuid
+  changeSummary             String?                    @map("change_summary")
+  submittedAt               DateTime?                  @map("submitted_at") @db.Timestamptz(6)
+  approvedAt                DateTime?                  @map("approved_at") @db.Timestamptz(6)
+  publishedAt               DateTime?                  @map("published_at") @db.Timestamptz(6)
+  checksum                  String?                    @db.VarChar(128)
   createdBy                 String                     @map("created_by") @db.Uuid
   updatedBy                 String                     @map("updated_by") @db.Uuid
   rowVersion                Int                        @default(1) @map("row_version")
@@ -1007,6 +1019,8 @@ model QuestionBankVersion {
   approvals                 QuestionBankApproval[]
   publications              QuestionBankPublication[]
   tagMappings               QuestionBankTagMapping[]
+  mediaReferences           QuestionBankMediaReference[]
+  usages                    QuestionBankUsage[]
 
   @@unique([questionId, versionNumber])
   @@index([status, updatedAt])
@@ -1042,6 +1056,41 @@ model QuestionBankTagMapping {
   @@id([questionVersionId, tagId])
   @@index([tagId])
   @@map("question_tag_mappings")
+  @@schema("question_bank")
+}
+
+model QuestionBankMediaReference {
+  id                        String              @id @default(uuid()) @db.Uuid
+  questionVersionId         String              @map("question_version_id") @db.Uuid
+  mediaAssetId              String              @map("media_asset_id") @db.Uuid
+  placement                 String              @default("QUESTION") @db.VarChar(40)
+  alternativeText           String?             @map("alternative_text")
+  displayOrder              Int                 @default(0) @map("display_order")
+  createdAt                 DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  version                   QuestionBankVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([questionVersionId, mediaAssetId, placement])
+  @@index([mediaAssetId])
+  @@map("question_media_references")
+  @@schema("question_bank")
+}
+
+model QuestionBankUsage {
+  id                        String              @id @default(uuid()) @db.Uuid
+  questionId                String              @map("question_id") @db.Uuid
+  questionVersionId         String              @map("question_version_id") @db.Uuid
+  consumerModule            String              @map("consumer_module") @db.VarChar(80)
+  consumerObjectId          String              @map("consumer_object_id") @db.VarChar(120)
+  consumerObjectType        String              @map("consumer_object_type") @db.VarChar(120)
+  usageStatus               String              @default("ACTIVE") @map("usage_status") @db.VarChar(30)
+  firstReferencedAt         DateTime            @default(now()) @map("first_referenced_at") @db.Timestamptz(6)
+  lastReferencedAt          DateTime            @default(now()) @map("last_referenced_at") @db.Timestamptz(6)
+  question                  QuestionBankQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  version                   QuestionBankVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([questionVersionId, consumerModule, consumerObjectId, consumerObjectType])
+  @@index([questionId, usageStatus])
+  @@map("question_usages")
   @@schema("question_bank")
 }
 
