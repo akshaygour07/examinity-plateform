@@ -7,8 +7,12 @@ function requiredEnv(name) {
   return value;
 }
 
-const issuer = requiredEnv("DEV_MOCK_AUTH_BASE_URL").replace(/\/$/, "");
-const apiBase = requiredEnv("API_BASE_URL").replace(/\/$/, "");
+function envOrDefault(name, fallback) {
+  return process.env[name]?.trim() || fallback;
+}
+
+const issuer = envOrDefault("DEV_MOCK_AUTH_BASE_URL", "http://127.0.0.1:4011").replace(/\/$/, "");
+const apiBase = envOrDefault("API_BASE_URL", "http://localhost:4000").replace(/\/$/, "");
 const api = `${apiBase}/api/v1`;
 
 async function call(method, path, token, body, headers = {}) {

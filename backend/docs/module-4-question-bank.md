@@ -1,6 +1,6 @@
 # Module 4: Question Bank Management
 
-This document covers the implemented Module 4 slices: question authoring, versions, language variants, workflow, catalog, and imports. Analytics and downstream-consumer APIs remain separate Module 4 work.
+This document covers the implemented Module 4 slices: question authoring, versions, language variants, workflow, catalog, imports, and analytics. Downstream-consumer APIs remain separate Module 4 work.
 
 ## Setup
 
@@ -79,6 +79,7 @@ GET                   /question-bank/questions/:questionId/versions/:versionId
 POST                  /question-bank/questions/:questionId/versions
 GET                   /question-bank/questions/:questionId/versions/:versionId/diff
 POST                  /question-bank/questions/:questionId/versions/:versionId/validate
+GET                   /question-bank/questions/:questionId/versions/:versionId/authoring
 ```
 
 A new version copies the selected source version (or the latest version when no source is supplied) into an independent draft. The validation endpoint returns a `valid` flag and actionable errors without changing lifecycle state.
@@ -146,6 +147,9 @@ Only an `APPROVE_REVIEW` version enters the approval queue. The approver must be
 
 ```text
 GET                   /question-bank/publication-queue
+GET                   /question-bank/published
+GET                   /question-bank/scheduled
+GET                   /question-bank/retired
 POST                  /question-bank/questions/:questionId/publish
 POST                  /question-bank/questions/:questionId/schedule
 POST                  /question-bank/questions/:questionId/cancel-schedule
@@ -153,6 +157,8 @@ POST                  /question-bank/questions/:questionId/unpublish
 ```
 
 Only approved versions may be immediately published or scheduled. A question can have only one active scheduled or published publication. Cancelling a schedule or unpublishing returns the version to `APPROVED`. Unpublish requires a reason.
+
+The publication scheduler promotes due scheduled publications to `PUBLISHED` every minute. Its state transition is idempotent, so failed scheduler cycles are retried safely.
 
 ### 9. Catalog
 
@@ -182,21 +188,60 @@ POST                  /question-bank/imports/:jobId/retry
 
 Import flow: create a job using an available M1 Media asset, format, idempotency key, and staged rows → validate → inspect preview/errors → confirm valid rows as drafts. CSV, XLSX, and JSON are supported job formats.
 
-## Current first-slice API inventory
+### 11. Analytics
+
+```text
+GET                   /question-bank/analytics/overview
+GET                   /question-bank/analytics/dashboard
+GET                   /question-bank/analytics/by-exam
+GET                   /question-bank/analytics/by-subject
+GET                   /question-bank/analytics/by-topic
+GET                   /question-bank/analytics/by-type
+GET                   /question-bank/analytics/by-difficulty
+GET                   /question-bank/analytics/by-language
+GET                   /question-bank/analytics/lifecycle
+```
+
+Analytics is read-only and requires `question.read`. It excludes soft-deleted questions. The exam, subject, topic, type, and difficulty reports count question versions; language reports count language variants; lifecycle reports count questions. Taxonomy reports return Module 2 identifiers because Question Bank stores references rather than copied taxonomy names.
+
+### 12. Downstream question consumption
+
+```text
+GET                   /question-bank/published/questions/:questionId
+GET                   /question-bank/published/questions/:questionId/versions/:versionId
+POST                  /question-bank/published/questions/bulk-resolve
+POST                  /question-bank/question-usages
+```
+
+These endpoints require `question.consume` and return answer configuration only to explicitly authorized downstream services. They preserve historical published and retired version resolution, and record downstream usage so referenced questions cannot be deleted.
+
+## Integration, safety, and governance implementation
+
+- `M2TaxonomyAdapter` validates active M2 exam, cycle, subject, and topic relationships before a question can be created or updated.
+- `M1MediaAdapter` accepts only available M1 media assets. Question-version media references preserve placement, alternative text, and display order; referenced media cannot be deleted.
+- `M1AuditAdapter` and `M3WorkflowAdapter` define the M1/M3 boundaries used by Question Bank. The M3 adapter remains ready for the required generic external-resource workflow contract.
+- Public Question Bank list, detail, version, and language responses redact answer data. `question.answer.read` is required for the authoring version route; `question.consume` is required for downstream published-version access.
+- Creating a version of a published question establishes a new editable draft version while preserving the prior published version.
+- Question usage registrations prevent deletion of a draft that is actively referenced by a downstream consumer.
+- The `20261208150000_complete_question_bank_client_contract` migration adds working-version, retirement, publication-governance, media-reference, and usage-reference persistence.
+
+## Current Module 4 API inventory
 
 | Area        | APIs |
 | ----------- | ---: |
 | Questions   |    8 |
 | Search      |    1 |
-| Versions    |    5 |
+| Versions    |    6 |
 | Languages   |    5 |
 | Lifecycle   |    3 |
 | Review      |    7 |
 | Approval    |    3 |
-| Publication |    5 |
+| Publication |    8 |
 | Catalog     |    8 |
 | Imports     |    9 |
-| Total       |   54 |
+| Analytics   |    9 |
+| Consumers   |    4 |
+| Total       |   71 |
 
 ## Postman variables
 

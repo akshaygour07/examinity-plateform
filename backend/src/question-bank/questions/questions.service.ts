@@ -3,6 +3,8 @@ import type { Prisma } from "../../generated/prisma/client";
 import { AuditService } from "../../audit/audit.service";
 import type { InternalPrincipal } from "../../auth/auth0.guard";
 import { PrismaService } from "../../database/prisma.service";
+import { M2TaxonomyAdapter } from "../integrations/m2-taxonomy.adapter";
+import { M1MediaAdapter } from "../integrations/m1-media.adapter";
 import { CreateQuestionDto, ListQuestionsDto, UpdateQuestionDto } from "./dto/questions.dto";
 
 const questionDetailInclude = {
@@ -20,11 +22,15 @@ export class QuestionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly taxonomy: M2TaxonomyAdapter,
+    private readonly media: M1MediaAdapter,
   ) {}
 
   async create(dto: CreateQuestionDto, actor: InternalPrincipal, requestId: string) {
     this.validateQuestion(dto);
-    await this.validateClassifications(dto.classifications);
+    this.validatePrimaryClassification(dto.classifications);
+    await this.taxonomy.validateClassifications(dto.classifications);
+    await this.validateReferences(dto);
     const result = await this.prisma.$transaction(async (tx) => {
       const [sequence] = await tx.$queryRaw<{ value: bigint }[]>`SELECT nextval('question_bank.question_code_seq') AS value`;
       const question = await tx.questionBankQuestion.create({
@@ -56,8 +62,20 @@ export class QuestionsService {
               isPrimary: item.is_primary ?? index === 0,
             })),
           },
+          tagMappings: dto.tag_ids?.length ? { create: dto.tag_ids.map((tagId) => ({ tagId })) } : undefined,
+          mediaReferences: dto.media_references?.length
+            ? {
+                create: dto.media_references.map((item) => ({
+                  mediaAssetId: item.media_asset_id,
+                  placement: item.placement ?? "QUESTION",
+                  alternativeText: item.alternative_text ?? null,
+                  displayOrder: item.display_order ?? 0,
+                })),
+              }
+            : undefined,
         },
       });
+      await tx.questionBankQuestion.update({ where: { id: question.id }, data: { currentWorkingVersionId: version.id } });
       await this.audit.record(
         {
           actorUserId: actor.id,
@@ -121,27 +139,34 @@ export class QuestionsService {
         include: questionDetailInclude,
       }),
     ]);
-    return { data: items, pagination: { page: query.page, limit: query.limit, total, total_pages: Math.ceil(total / query.limit) } };
+    return {
+      data: items.map((item) => this.redactAnswers(item)),
+      pagination: { page: query.page, limit: query.limit, total, total_pages: Math.ceil(total / query.limit) },
+    };
   }
 
   async get(id: string) {
-    return { data: await this.mustFind(id) };
+    return { data: this.redactAnswers(await this.mustFind(id)) };
   }
 
   async update(id: string, dto: UpdateQuestionDto, actor: InternalPrincipal, requestId: string) {
     const current = await this.mustFind(id);
-    if (current.status !== "DRAFT" || current.rowVersion !== dto.expected_row_version)
+    const version = current.versions.find((item) => item.status === "DRAFT");
+    if (!version || current.rowVersion !== dto.expected_row_version)
       throw new ConflictException({
         code: current.rowVersion !== dto.expected_row_version ? "QUESTION_VERSION_CONFLICT" : "QUESTION_VERSION_IMMUTABLE",
         message: "Only the current draft question can be updated with its current row version.",
       });
     this.validateQuestion(dto);
-    await this.validateClassifications(dto.classifications);
-    const version = current.versions[0];
+    this.validatePrimaryClassification(dto.classifications);
+    await this.taxonomy.validateClassifications(dto.classifications);
+    await this.validateReferences(dto);
     const data = await this.prisma.$transaction(async (tx) => {
       await tx.questionBankQuestion.update({ where: { id }, data: { updatedBy: actor.id, rowVersion: { increment: 1 } } });
       await tx.questionBankLanguage.deleteMany({ where: { questionVersionId: version.id } });
       await tx.questionBankClassification.deleteMany({ where: { questionVersionId: version.id } });
+      await tx.questionBankTagMapping.deleteMany({ where: { questionVersionId: version.id } });
+      await tx.questionBankMediaReference.deleteMany({ where: { questionVersionId: version.id } });
       const updated = await tx.questionBankVersion.update({
         where: { id: version.id },
         data: {
@@ -167,6 +192,17 @@ export class QuestionsService {
               isPrimary: item.is_primary ?? index === 0,
             })),
           },
+          tagMappings: dto.tag_ids?.length ? { create: dto.tag_ids.map((tagId) => ({ tagId })) } : undefined,
+          mediaReferences: dto.media_references?.length
+            ? {
+                create: dto.media_references.map((item) => ({
+                  mediaAssetId: item.media_asset_id,
+                  placement: item.placement ?? "QUESTION",
+                  alternativeText: item.alternative_text ?? null,
+                  displayOrder: item.display_order ?? 0,
+                })),
+              }
+            : undefined,
         },
       });
       await this.audit.record(
@@ -190,6 +226,8 @@ export class QuestionsService {
     const current = await this.mustFind(id);
     if (current.status !== "DRAFT")
       throw new ConflictException({ code: "QUESTION_IN_USE", message: "Only draft questions can be deleted." });
+    if (await this.prisma.questionBankUsage.count({ where: { questionId: id, usageStatus: "ACTIVE" } }))
+      throw new ConflictException({ code: "QUESTION_IN_USE", message: "A referenced question cannot be deleted." });
     await this.prisma.$transaction(async (tx) => {
       await tx.questionBankQuestion.update({
         where: { id },
@@ -259,9 +297,7 @@ export class QuestionsService {
 
   async usage(id: string) {
     await this.mustFind(id);
-    // Usage references are recorded by the later Usage submodule. Returning an
-    // empty collection keeps this stable read endpoint available immediately.
-    return { data: [] };
+    return { data: await this.prisma.questionBankUsage.findMany({ where: { questionId: id }, orderBy: { lastReferencedAt: "desc" } }) };
   }
 
   private async mustFind(id: string) {
@@ -294,32 +330,84 @@ export class QuestionsService {
         message: "Duplicate language variants are not allowed.",
       });
     for (const language of dto.languages) {
+      if (!Object.keys(language.stem).length)
+        throw new UnprocessableEntityException({ code: "INVALID_QUESTION_CONTENT", message: "Question content cannot be blank." });
       if (["MCQ_SINGLE", "MCQ_MULTIPLE"].includes(dto.question_type) && (language.options?.length ?? 0) < 2)
         throw new UnprocessableEntityException({
           code: "QUESTION_INVALID_OPTIONS",
           message: "Multiple-choice questions require at least two options.",
         });
+      this.validateAnswer(dto.question_type, language);
     }
   }
-  private async validateClassifications(items: CreateQuestionDto["classifications"]) {
-    if (items.filter((item) => item.is_primary).length > 1)
-      throw new UnprocessableEntityException({ code: "QUESTION_INVALID_TAXONOMY", message: "Only one primary classification is allowed." });
-    for (const item of items) {
-      const [exam, cycle, subject, topic] = await Promise.all([
-        this.prisma.exam.findFirst({ where: { id: item.exam_id, status: "ACTIVE", archivedAt: null } }),
-        item.exam_cycle_id
-          ? this.prisma.examCycle.findFirst({ where: { id: item.exam_cycle_id, examId: item.exam_id, archivedAt: null } })
-          : Promise.resolve(true),
-        this.prisma.syllabusSubject.findFirst({
-          where: { id: item.subject_id, paper: { stage: { version: { syllabus: { cycle: { examId: item.exam_id } } } } } },
-        }),
-        this.prisma.syllabusTopic.findFirst({ where: { id: item.topic_id, syllabusSubjectId: item.subject_id, status: "ACTIVE" } }),
-      ]);
-      if (!exam || !cycle || !subject || !topic)
+  private validateAnswer(type: string, language: CreateQuestionDto["languages"][number]) {
+    const answer = language.answer as
+      { correctOptionKeys?: unknown; value?: unknown; acceptedValues?: unknown; pairs?: unknown; rubric?: unknown } | undefined;
+    const options = language.options ?? [];
+    const keys = options.map((option) =>
+      String((option as { key?: unknown; optionKey?: unknown }).key ?? (option as { optionKey?: unknown }).optionKey ?? ""),
+    );
+    if (new Set(keys).size !== keys.length || keys.some((key) => !key))
+      throw new UnprocessableEntityException({ code: "INVALID_QUESTION_ANSWER", message: "Option keys must be unique." });
+    const correct = Array.isArray(answer?.correctOptionKeys) ? answer.correctOptionKeys.map(String) : [];
+    if (["MCQ_SINGLE", "MCQ_MULTIPLE", "ASSERTION_REASON"].includes(type)) {
+      if ((type === "MCQ_SINGLE" || type === "ASSERTION_REASON") && correct.length !== 1)
+        throw new UnprocessableEntityException({ code: "INVALID_QUESTION_ANSWER", message: "Exactly one correct option is required." });
+      if (type === "MCQ_MULTIPLE" && !correct.length)
+        throw new UnprocessableEntityException({ code: "INVALID_QUESTION_ANSWER", message: "At least one correct option is required." });
+      if (correct.some((key) => !keys.includes(key)))
         throw new UnprocessableEntityException({
-          code: "QUESTION_INVALID_TAXONOMY",
-          message: "The examination, cycle, subject, or topic reference is invalid.",
+          code: "INVALID_QUESTION_ANSWER",
+          message: "Correct answers must reference existing options.",
         });
     }
+    if (type === "TRUE_FALSE" && typeof answer?.value !== "boolean")
+      throw new UnprocessableEntityException({
+        code: "INVALID_QUESTION_ANSWER",
+        message: "True/false questions require a boolean answer.",
+      });
+    if (type === "FILL_BLANK" && (!Array.isArray(answer?.acceptedValues) || !answer.acceptedValues.length))
+      throw new UnprocessableEntityException({
+        code: "INVALID_QUESTION_ANSWER",
+        message: "Fill-in-the-blank questions require accepted answers.",
+      });
+    if (type === "NUMERICAL" && (typeof answer?.value !== "number" || !Number.isFinite(answer.value)))
+      throw new UnprocessableEntityException({
+        code: "INVALID_QUESTION_ANSWER",
+        message: "Numerical questions require a finite numeric answer.",
+      });
+    if (type === "MATCHING" && (!Array.isArray(answer?.pairs) || !answer.pairs.length))
+      throw new UnprocessableEntityException({ code: "INVALID_QUESTION_ANSWER", message: "Matching questions require mapping pairs." });
+    if (type === "DESCRIPTIVE" && !language.solution && !answer?.rubric)
+      throw new UnprocessableEntityException({
+        code: "INVALID_QUESTION_ANSWER",
+        message: "Descriptive questions require a solution or rubric.",
+      });
+  }
+  private async validateReferences(dto: CreateQuestionDto) {
+    const tagIds = [...new Set(dto.tag_ids ?? [])];
+    if (tagIds.length) {
+      const count = await this.prisma.questionBankTag.count({ where: { id: { in: tagIds }, active: true } });
+      if (count !== tagIds.length)
+        throw new UnprocessableEntityException({ code: "QUESTION_INVALID_TAG", message: "Every tag must exist and be active." });
+    }
+    await Promise.all((dto.media_references ?? []).map((item) => this.media.requireAvailable(item.media_asset_id)));
+  }
+  private redactAnswers<T extends { versions: { languages: unknown[] }[] }>(question: T) {
+    return {
+      ...question,
+      versions: question.versions.map((version) => ({
+        ...version,
+        languages: version.languages.map((language) => {
+          const safe = { ...(language as Record<string, unknown>) };
+          delete safe.answer;
+          return safe;
+        }),
+      })),
+    };
+  }
+  private validatePrimaryClassification(items: CreateQuestionDto["classifications"]) {
+    if (items.filter((item) => item.is_primary).length > 1)
+      throw new UnprocessableEntityException({ code: "QUESTION_INVALID_TAXONOMY", message: "Only one primary classification is allowed." });
   }
 }

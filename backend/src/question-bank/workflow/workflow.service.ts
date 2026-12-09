@@ -63,7 +63,14 @@ export class QuestionWorkflowService {
       });
       await tx.questionBankQuestion.update({
         where: { id: questionId },
-        data: { status: "RETIRED", updatedBy: actor.id, rowVersion: { increment: 1 } },
+        data: {
+          status: "RETIRED",
+          retiredAt: new Date(),
+          retiredBy: actor.id,
+          retirementReason: dto.reason,
+          updatedBy: actor.id,
+          rowVersion: { increment: 1 },
+        },
       });
       await tx.questionBankPublication.updateMany({
         where: { questionId, questionVersionId: question.currentPublishedVersionId!, publicationStatus: "PUBLISHED" },
@@ -96,7 +103,14 @@ export class QuestionWorkflowService {
       });
       await tx.questionBankQuestion.update({
         where: { id: questionId },
-        data: { status: "APPROVED", updatedBy: actor.id, rowVersion: { increment: 1 } },
+        data: {
+          status: "APPROVED",
+          retiredAt: null,
+          retiredBy: null,
+          retirementReason: null,
+          updatedBy: actor.id,
+          rowVersion: { increment: 1 },
+        },
       });
       await this.audit.record(
         {
@@ -192,6 +206,19 @@ export class QuestionWorkflowService {
         where: { status: "APPROVED", approvalStatus: "APPROVED", question: { deletedAt: null } },
         include: { question: true, languages: true, classifications: true, approvals: { orderBy: { decidedAt: "desc" } } },
         orderBy: { updatedAt: "asc" },
+      }),
+    };
+  }
+
+  async lifecycleList(status: "PUBLISHED" | "SCHEDULED" | "RETIRED") {
+    return {
+      data: await this.prisma.questionBankQuestion.findMany({
+        where: { status, deletedAt: null },
+        include: {
+          versions: { where: { status }, include: { languages: true, classifications: true } },
+          publications: { orderBy: { createdAt: "desc" }, take: 1 },
+        },
+        orderBy: { updatedAt: "desc" },
       }),
     };
   }

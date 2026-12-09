@@ -5,10 +5,11 @@ import { QuestionLifecycleController } from "./lifecycle.controller";
 import { QuestionPublicationController } from "./publication.controller";
 import { QuestionReviewController } from "./review.controller";
 import { QuestionWorkflowService } from "./workflow.service";
+import { QuestionPublicationScheduler } from "./publication-scheduler.service";
 
 @Module({
   imports: [AuditModule],
   controllers: [QuestionReviewController, QuestionLifecycleController, QuestionApprovalController, QuestionPublicationController],
-  providers: [QuestionWorkflowService],
+  providers: [QuestionWorkflowService, QuestionPublicationScheduler],
 })
 export class QuestionBankWorkflowModule {}

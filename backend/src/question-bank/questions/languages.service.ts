@@ -7,8 +7,16 @@ import { LanguagePayloadDto, UpdateLanguageDto } from "./dto/questions.dto";
 export class LanguagesService {
   constructor(private readonly prisma: PrismaService) {}
   async list(questionId: string) {
+    const languages = await this.prisma.questionBankLanguage.findMany({
+      where: { version: { questionId } },
+      orderBy: { languageCode: "asc" },
+    });
     return {
-      data: await this.prisma.questionBankLanguage.findMany({ where: { version: { questionId } }, orderBy: { languageCode: "asc" } }),
+      data: languages.map((language) => {
+        const safe = { ...language } as { answer?: unknown } & Omit<typeof language, "answer">;
+        delete safe.answer;
+        return safe;
+      }),
     };
   }
   async add(questionId: string, payload: LanguagePayloadDto) {

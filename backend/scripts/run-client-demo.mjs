@@ -9,24 +9,24 @@ function requiredEnv(name) {
   return value;
 }
 
+function envOrDefault(name, fallback) {
+  return process.env[name]?.trim() || fallback;
+}
+
 const demoUrl = requiredEnv("DATABASE_URL");
-const databaseName = requiredEnv("POSTGRES_DB");
-const adminConnection = new URL(demoUrl);
-if (decodeURIComponent(adminConnection.pathname.slice(1)) !== databaseName)
-  throw new Error("POSTGRES_DB must match the database name in DATABASE_URL.");
-adminConnection.pathname = "/postgres";
-adminConnection.search = "";
-const adminUrl = adminConnection.toString();
-const apiUrl = requiredEnv("API_BASE_URL").replace(/\/$/, "");
-const issuerUrl = requiredEnv("DEV_MOCK_AUTH_BASE_URL").replace(/\/$/, "");
+const databaseUrl = new URL(demoUrl);
+const databaseName = decodeURIComponent(databaseUrl.pathname.replace(/^\//, ""));
+if (!databaseName) throw new Error("DATABASE_URL must include a database name.");
+const apiUrl = envOrDefault("API_BASE_URL", "http://localhost:4000").replace(/\/$/, "");
+const issuerUrl = envOrDefault("DEV_MOCK_AUTH_BASE_URL", "http://127.0.0.1:4011").replace(/\/$/, "");
 const issuerAddress = new URL(issuerUrl);
 const env = {
   ...process.env,
   DATABASE_URL: demoUrl,
   AUTH0_ISSUER_BASE_URL: `${issuerUrl}/`,
-  API_AUDIENCE: requiredEnv("API_AUDIENCE"),
-  AUTH0_CLAIM_NAMESPACE: requiredEnv("AUTH0_CLAIM_NAMESPACE"),
-  AUTH0_ADMIN_CLIENT_ID: requiredEnv("AUTH0_ADMIN_CLIENT_ID"),
+  API_AUDIENCE: envOrDefault("API_AUDIENCE", "https://api.examinity.local"),
+  AUTH0_CLAIM_NAMESPACE: envOrDefault("AUTH0_CLAIM_NAMESPACE", "https://examinity.in/"),
+  AUTH0_ADMIN_CLIENT_ID: envOrDefault("AUTH0_ADMIN_CLIENT_ID", "local-admin-client-id"),
   DEV_MOCK_AUTH_PORT: issuerAddress.port || (issuerAddress.protocol === "https:" ? "443" : "80"),
   STORAGE_ENDPOINT: process.env.STORAGE_ENDPOINT || "local",
   TERMS_VERSION: process.env.TERMS_VERSION || "v1",
@@ -37,7 +37,17 @@ let reusedExistingApi = false;
 const pnpm = (...args) => ["pnpm", "--config.verify-deps-before-run=false", ...args];
 
 async function ensureDatabase() {
-  const client = new Client({ connectionString: adminUrl });
+  // Normal operation uses the database named by DATABASE_URL directly. Database
+  // creation is opt-in because hosted PostgreSQL users usually cannot connect to
+  // a separate postgres maintenance database.
+  if (process.env.CLIENT_DEMO_CREATE_DATABASE !== "true") {
+    console.log(`Using PostgreSQL database ${databaseName} from DATABASE_URL.`);
+    return;
+  }
+  const adminConnection = new URL(demoUrl);
+  adminConnection.pathname = "/postgres";
+  adminConnection.search = "";
+  const client = new Client({ connectionString: process.env.POSTGRES_ADMIN_URL || adminConnection.toString() });
   await client.connect();
   const found = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [databaseName]);
   if (found.rowCount === 0) {
@@ -156,7 +166,7 @@ async function main() {
   if (sync.status >= 400) {
     if (reusedExistingApi && sync.status === 503 && sync.body?.error?.code === "auth_keys_unavailable")
       throw new Error(
-      `The API already running at ${apiUrl} is not configured for the local mock issuer (${issuerUrl}/). Stop that API, then run \`corepack pnpm client:demo\` again without starting \`pnpm start\` or \`pnpm start:dev\` separately. The demo will start the API with its required mock configuration.`,
+        `The API already running at ${apiUrl} is not configured for the local mock issuer (${issuerUrl}/). Stop that API, then run \`corepack pnpm client:demo\` again without starting \`pnpm start\` or \`pnpm start:dev\` separately. The demo will start the API with its required mock configuration.`,
       );
     throw new Error("Could not sync the local mock admin; see API response above.");
   }
