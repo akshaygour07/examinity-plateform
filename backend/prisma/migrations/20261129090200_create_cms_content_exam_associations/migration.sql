@@ -1,0 +1,2 @@
+CREATE TABLE cms.cms_content_exam_associations (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), content_revision_id UUID NOT NULL REFERENCES cms.cms_content_revisions(id), exam_id UUID NOT NULL, exam_cycle_id UUID, stage_id UUID, paper_id UUID, topic_id UUID, association_type VARCHAR(40) NOT NULL, is_primary BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX cms_content_exam_associations_revision_idx ON cms.cms_content_exam_associations(content_revision_id);

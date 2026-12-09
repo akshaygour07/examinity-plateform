@@ -1,0 +1,2 @@
+CREATE TABLE cms.cms_categories (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), parent_id UUID REFERENCES cms.cms_categories(id) ON DELETE RESTRICT, name VARCHAR(120) NOT NULL, slug VARCHAR(160) NOT NULL UNIQUE, description TEXT, display_order INTEGER NOT NULL DEFAULT 0, is_active BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX cms_categories_parent_idx ON cms.cms_categories(parent_id);

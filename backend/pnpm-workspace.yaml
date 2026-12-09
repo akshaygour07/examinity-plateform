@@ -1,0 +1,9 @@
+allowBuilds:
+  esbuild: true
+  prisma: true
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  '@parcel/watcher': true
+minimumReleaseAgeExclude:
+  - '@aws-sdk/client-s3@3.1156.0'
+  - '@aws-sdk/s3-request-presigner@3.1156.0'
