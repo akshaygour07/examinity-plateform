@@ -1007,6 +1007,7 @@ model QuestionBankVersion {
   approvedAt                DateTime?                  @map("approved_at") @db.Timestamptz(6)
   publishedAt               DateTime?                  @map("published_at") @db.Timestamptz(6)
   checksum                  String?                    @db.VarChar(128)
+  passageParentVersionId    String?                    @map("passage_parent_version_id") @db.Uuid
   createdBy                 String                     @map("created_by") @db.Uuid
   updatedBy                 String                     @map("updated_by") @db.Uuid
   rowVersion                Int                        @default(1) @map("row_version")
@@ -1021,11 +1022,14 @@ model QuestionBankVersion {
   tagMappings               QuestionBankTagMapping[]
   mediaReferences           QuestionBankMediaReference[]
   usages                    QuestionBankUsage[]
+  passageParent             QuestionBankVersion?       @relation("PassageChildren", fields: [passageParentVersionId], references: [id], onDelete: Restrict)
+  passageChildren           QuestionBankVersion[]      @relation("PassageChildren")
 
   @@unique([questionId, versionNumber])
   @@index([status, updatedAt])
   @@index([questionType, status])
   @@index([difficulty, status])
+  @@index([passageParentVersionId])
   @@map("question_versions")
   @@schema("question_bank")
 }
@@ -1125,6 +1129,8 @@ model QuestionBankImportStagingRecord {
   normalizedData            Json?                  @map("normalized_data") @db.JsonB
   validationStatus          String                 @default("PENDING") @map("validation_status") @db.VarChar(30)
   errorsJson                Json?                  @map("errors_json") @db.JsonB
+  duplicateOfQuestionId     String?                @map("duplicate_of_question_id") @db.Uuid
+  duplicateDisposition      String?                @map("duplicate_disposition") @db.VarChar(30)
   createdQuestionId         String?                @map("created_question_id") @db.Uuid
   createdAt                 DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   job                       QuestionBankImportJob  @relation(fields: [importJobId], references: [id], onDelete: Restrict)
@@ -1401,6 +1407,24 @@ model CmsWorkflowInstance {
   tasks             CmsWorkflowTask[]
   @@index([state])
   @@map("cms_workflow_instances")
+  @@schema("cms")
+}
+
+model CmsExternalWorkflow {
+  id                String   @id @default(uuid()) @db.Uuid
+  resourceType      String   @map("resource_type") @db.VarChar(80)
+  resourceId        String   @map("resource_id") @db.Uuid
+  workflowType      String   @map("workflow_type") @db.VarChar(80)
+  state             String   @db.VarChar(40)
+  assignedToUserId  String?  @map("assigned_to_user_id") @db.Uuid
+  submittedByUserId String   @map("submitted_by_user_id") @db.Uuid
+  submittedAt       DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([resourceType, resourceId])
+  @@index([state, assignedToUserId])
+  @@map("cms_external_workflows")
   @@schema("cms")
 }
 

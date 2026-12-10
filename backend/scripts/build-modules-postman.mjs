@@ -1,14 +1,20 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const postmanDir = resolve(import.meta.dirname, "..", "postman");
-const source = JSON.parse(await readFile(resolve(postmanDir, "Examinity-Admin-QA.postman_collection.json"), "utf8"));
+const sourcePath = resolve(postmanDir, "Examinity-Admin-QA.postman_collection.json");
+const hasAdminQaSource = existsSync(sourcePath);
+const source = hasAdminQaSource
+  ? JSON.parse(await readFile(sourcePath, "utf8"))
+  : { auth: { type: "bearer", bearer: [{ key: "token", value: "{{apiAccessToken}}", type: "string" }] }, item: [] };
 const clone = (value) => structuredClone(value);
 const module2 = source.item.find((item) => item.name.includes("Module 2"));
 const module3 = source.item.find((item) => item.name.includes("Module-4 CMS"));
 const module1 = source.item.filter((item) => item !== module2 && item !== module3).map(clone);
 
-if (!module2 || !module3) throw new Error("Module 2 or Module 3 folder was not found in Examinity-Admin-QA.postman_collection.json.");
+if (hasAdminQaSource && (!module2 || !module3))
+  throw new Error("Module 2 or Module 3 folder was not found in Examinity-Admin-QA.postman_collection.json.");
 
 const cmsRequest = (name, method, path, body) => ({
   name,
@@ -234,6 +240,7 @@ const qbm = [
       ),
       questionRequest("Duplicate question", "POST", "/questions/{{questionId}}/duplicate"),
       questionRequest("Get question usage", "GET", "/questions/{{questionId}}/usage"),
+      questionRequest("Passage children", "GET", "/questions/{{questionId}}/passage-children"),
       questionRequest("Search questions", "GET", "/search?query=QBM&page=1&limit=25"),
     ],
   },
@@ -404,7 +411,18 @@ const qbm = [
     ],
   },
   {
-    name: "10 - Analytics",
+    name: "10 - Configuration",
+    item: [
+      questionRequest("List Question Bank configuration", "GET", "/configuration"),
+      questionRequest("Update Question Bank configuration", "PATCH", "/configuration", {
+        key: "qbm.option_limits",
+        value: { minimum_mcq_options: 2, maximum_mcq_options: 6 },
+        reason: "Postman configuration check.",
+      }),
+    ],
+  },
+  {
+    name: "11 - Analytics",
     description:
       "Read-only Question Bank metrics. These requests require question.read and need no setup beyond existing Question Bank data.",
     item: [
@@ -420,7 +438,7 @@ const qbm = [
     ],
   },
   {
-    name: "11 - Downstream consumers",
+    name: "12 - Downstream consumers",
     description:
       "Server-to-server APIs requiring question.consume. These return answer configuration only to explicitly authorized consumers.",
     item: [
@@ -455,23 +473,35 @@ const collection = {
     schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
   },
   auth: clone(source.auth),
+  ...(hasAdminQaSource
+    ? {}
+    : {
+        variable: [
+          { key: "baseUrl", value: "http://localhost:4000/api/v1" },
+          { key: "apiAccessToken", value: "" },
+        ],
+      }),
   item: [
-    {
-      name: "Module 1 - Auth and Admin",
-      description: "Authentication, identity, administration, roles, sessions, configuration, audit, and media APIs.",
-      item: module1,
-    },
-    {
-      name: "Module 2 - Exam Management",
-      description: "Exam-management APIs copied from the Admin QA runbook.",
-      item: clone(module2.item),
-    },
-    {
-      name: "Module 3 - CMS",
-      description:
-        "Actual implemented Module 3 CMS routes. CMS requests use collection variables for IDs created during testing; no QA-only dummy or expected-error requests are included.",
-      item: cms,
-    },
+    ...(hasAdminQaSource
+      ? [
+          {
+            name: "Module 1 - Auth and Admin",
+            description: "Authentication, identity, administration, roles, sessions, configuration, audit, and media APIs.",
+            item: module1,
+          },
+          {
+            name: "Module 2 - Exam Management",
+            description: "Exam-management APIs copied from the Admin QA runbook.",
+            item: clone(module2.item),
+          },
+          {
+            name: "Module 3 - CMS",
+            description:
+              "Actual implemented Module 3 CMS routes. CMS requests use collection variables for IDs created during testing; no QA-only dummy or expected-error requests are included.",
+            item: cms,
+          },
+        ]
+      : []),
     {
       name: "Module 4 - Question Bank",
       description: "Complete Module 4 Question Bank API collection: authoring, workflow, catalog, imports, and analytics.",
@@ -480,5 +510,6 @@ const collection = {
   ],
 };
 
+await mkdir(postmanDir, { recursive: true });
 await writeFile(resolve(postmanDir, "Examinity-Modules-API.postman_collection.json"), `${JSON.stringify(collection, null, 2)}\n`);
 console.log("Wrote postman/Examinity-Modules-API.postman_collection.json");

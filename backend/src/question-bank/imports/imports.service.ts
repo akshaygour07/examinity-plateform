@@ -4,12 +4,15 @@ import { AuditService } from "../../audit/audit.service";
 import type { InternalPrincipal } from "../../auth/auth0.guard";
 import { PrismaService } from "../../database/prisma.service";
 import { CreateImportDto } from "./dto/imports.dto";
+import { M1MediaAdapter } from "../integrations/m1-media.adapter";
+import ExcelJS from "exceljs";
 
 @Injectable()
 export class QuestionImportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly media: M1MediaAdapter,
   ) {}
   templates() {
     return {
@@ -20,8 +23,8 @@ export class QuestionImportsService {
     };
   }
   async create(dto: CreateImportDto, actor: InternalPrincipal, requestId: string) {
-    const asset = await this.prisma.mediaAsset.findFirst({ where: { id: dto.file_media_id, status: "AVAILABLE" } });
-    if (!asset) throw new NotFoundException({ code: "QUESTION_MEDIA_NOT_READY", message: "The import file media asset is not available." });
+    await this.media.requireAvailable(dto.file_media_id);
+    const rows = dto.rows?.map((row) => row.raw_data) ?? (await this.parseFile(dto.file_media_id, dto.import_format));
     try {
       const job = await this.prisma.questionBankImportJob.create({
         data: {
@@ -30,9 +33,9 @@ export class QuestionImportsService {
           importFormat: dto.import_format,
           idempotencyKey: dto.idempotency_key,
           initiatedBy: actor.id,
-          totalRows: dto.rows?.length ?? 0,
-          records: dto.rows?.length
-            ? { create: dto.rows.map((row, index) => ({ rowNumber: index + 1, rawData: row.raw_data as Prisma.InputJsonValue })) }
+          totalRows: rows.length,
+          records: rows.length
+            ? { create: rows.map((row, index) => ({ rowNumber: index + 1, rawData: row as Prisma.InputJsonValue })) }
             : undefined,
         },
       });
@@ -143,7 +146,7 @@ export class QuestionImportsService {
         const question = await tx.questionBankQuestion.create({
           data: { questionCode: `QBM-${sequence!.value.toString().padStart(6, "0")}`, createdBy: actor.id, updatedBy: actor.id },
         });
-        await tx.questionBankVersion.create({
+        const version = await tx.questionBankVersion.create({
           data: {
             questionId: question.id,
             versionNumber: 1,
@@ -155,6 +158,27 @@ export class QuestionImportsService {
             updatedBy: actor.id,
           },
         });
+        const tags = Array.isArray(data.tag_ids)
+          ? data.tag_ids.map(String)
+          : typeof data.tags === "string"
+            ? data.tags
+                .split(",")
+                .map((tag) => tag.trim().toLocaleLowerCase("en-US"))
+                .filter(Boolean)
+            : [];
+        if (tags.length) {
+          const tagRecords = await tx.questionBankTag.findMany({
+            where: { active: true, OR: [{ id: { in: tags } }, { normalizedName: { in: tags } }] },
+          });
+          if (tagRecords.length !== new Set(tags).size) {
+            await tx.questionBankImportStagingRecord.update({
+              where: { id: row.id },
+              data: { validationStatus: "INVALID", errorsJson: ["One or more tags are unknown or inactive"] },
+            });
+            continue;
+          }
+          await tx.questionBankTagMapping.createMany({ data: tagRecords.map((tag) => ({ questionVersionId: version.id, tagId: tag.id })) });
+        }
         await tx.questionBankImportStagingRecord.update({
           where: { id: row.id },
           data: { validationStatus: "IMPORTED", createdQuestionId: question.id },
@@ -208,5 +232,46 @@ export class QuestionImportsService {
     for (const field of ["question_type", "primary_language", "difficulty", "source_type"])
       if (!row[field]) issues.push(`${field} is required`);
     return issues;
+  }
+  private async parseFile(mediaId: string, format: CreateImportDto["import_format"]) {
+    const { bytes } = await this.media.readImportFile(mediaId);
+    if (format === "JSON") {
+      const parsed = JSON.parse(new TextDecoder().decode(bytes));
+      if (!Array.isArray(parsed) || !parsed.every((row) => row && typeof row === "object" && !Array.isArray(row)))
+        throw new ConflictException({ code: "IMPORT_FILE_INVALID", message: "JSON import files must contain an array of row objects." });
+      return parsed as Record<string, unknown>[];
+    }
+    if (format === "CSV") return this.parseCsv(new TextDecoder().decode(bytes));
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(Buffer.from(bytes) as never);
+    const sheet = workbook.worksheets[0];
+    if (!sheet) throw new ConflictException({ code: "IMPORT_FILE_INVALID", message: "The XLSX file has no worksheet." });
+    const headers = (sheet.getRow(1).values as unknown[]).slice(1).map((value) => this.columnName(String(value ?? "")));
+    return (
+      sheet
+        .getRows(2, Math.max(0, sheet.rowCount - 1))
+        ?.filter((row) => (row.values as unknown[]).length > 1)
+        .map((row) => Object.fromEntries(headers.map((header, index) => [header, row.getCell(index + 1).text]))) ?? []
+    );
+  }
+  private parseCsv(source: string) {
+    const lines = source
+      .replace(/^\uFEFF/, "")
+      .split(/\r?\n/)
+      .filter((line) => line.trim());
+    if (!lines.length) return [];
+    const parseLine = (line: string) =>
+      line
+        .match(/(?:,|^)(?:"([^"]*(?:""[^"]*)*)"|([^",]*))/g)
+        ?.map((part) => part.replace(/^,/, "").replace(/^"|"$/g, "").replace(/""/g, '"')) ?? [];
+    const headers = parseLine(lines[0]).map((value) => this.columnName(value));
+    return lines.slice(1).map((line) => Object.fromEntries(headers.map((header, index) => [header, parseLine(line)[index] ?? ""])));
+  }
+  private columnName(value: string) {
+    return value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
   }
 }

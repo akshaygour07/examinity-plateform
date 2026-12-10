@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsDateString,
   IsBoolean,
   IsIn,
   IsInt,
@@ -83,6 +84,7 @@ export class CreateQuestionDto {
   @ValidateNested({ each: true })
   @Type(() => QuestionMediaReferenceDto)
   media_references?: QuestionMediaReferenceDto[];
+  @IsOptional() @IsUUID() passage_parent_version_id?: string;
 }
 
 export class UpdateQuestionDto extends CreateQuestionDto {
@@ -103,7 +105,23 @@ export class ListQuestionsDto {
   @IsOptional() @IsUUID() exam_id?: string;
   @IsOptional() @IsUUID() subject_id?: string;
   @IsOptional() @IsUUID() topic_id?: string;
+  @IsOptional() @IsUUID() exam_cycle_id?: string;
+  @IsOptional() @IsUUID() chapter_id?: string;
   @IsOptional() @Matches(/^[a-z]{2,3}-[A-Z]{2}$/) language_code?: string;
+  @IsOptional() @IsString() @MaxLength(40) cognitive_level?: string;
+  @IsOptional() @IsIn(sourceTypes) source_type?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1800) @Max(3000) question_year?: number;
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID("4", { each: true }) tag_ids?: string[];
+  @IsOptional() @IsUUID() created_by?: string;
+  @IsOptional() @IsUUID() reviewer_id?: string;
+  @IsOptional() @IsDateString() created_from?: string;
+  @IsOptional() @IsDateString() created_to?: string;
+  @IsOptional() @IsDateString() updated_from?: string;
+  @IsOptional() @IsDateString() updated_to?: string;
+  @IsOptional() @IsDateString() published_from?: string;
+  @IsOptional() @IsDateString() published_to?: string;
+  @IsOptional() @IsIn(["updated_at", "created_at", "question_code"]) sort_by: "updated_at" | "created_at" | "question_code" = "updated_at";
+  @IsOptional() @IsIn(["asc", "desc"]) sort_order: "asc" | "desc" = "desc";
 }
 
 export class UpdateLanguageDto {
