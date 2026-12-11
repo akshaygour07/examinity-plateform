@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Dynamic Prisma delegate mocks use intentionally loose call signatures. */
 import assert from "node:assert/strict";
 import { ConflictException, UnprocessableEntityException } from "@nestjs/common";
-import { jest } from "@jest/globals";
+import { describe, jest, test } from "@jest/globals";
 import { QuestionWorkflowService } from "./workflow.service";
 
 const actor = {

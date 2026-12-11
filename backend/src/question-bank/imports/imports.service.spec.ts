@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Prisma transaction mocks use intentionally loose delegate signatures. */
 import assert from "node:assert/strict";
-import { jest } from "@jest/globals";
+import { describe, jest, test } from "@jest/globals";
 import { QuestionImportsService } from "./imports.service";
 
 const actor = {

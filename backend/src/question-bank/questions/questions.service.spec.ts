@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { UnprocessableEntityException } from "@nestjs/common";
+import { describe, test } from "@jest/globals";
 import { QuestionsService } from "./questions.service";
 
 const actor = {
