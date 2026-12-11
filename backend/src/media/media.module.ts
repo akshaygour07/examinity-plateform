@@ -10,5 +10,6 @@ import { SessionsService } from "../sessions/sessions.service";
   imports: [AuditModule],
   controllers: [MediaController],
   providers: [MediaService, Auth0Guard, AuthorizationGuard, SessionsService],
+  exports: [MediaService],
 })
 export class MediaModule {}

@@ -31,6 +31,7 @@ export class QuestionsService {
     this.validatePrimaryClassification(dto.classifications);
     await this.taxonomy.validateClassifications(dto.classifications);
     await this.validateReferences(dto);
+    await this.validatePassageParent(dto);
     const result = await this.prisma.$transaction(async (tx) => {
       const [sequence] = await tx.$queryRaw<{ value: bigint }[]>`SELECT nextval('question_bank.question_code_seq') AS value`;
       const question = await tx.questionBankQuestion.create({
@@ -45,6 +46,7 @@ export class QuestionsService {
           difficulty: dto.difficulty,
           cognitiveLevel: dto.cognitive_level ?? null,
           sourceType: dto.source_type,
+          passageParentVersionId: dto.passage_parent_version_id ?? null,
           sourceReference: dto.source_reference ?? null,
           questionYear: dto.question_year ?? null,
           defaultMarks: dto.default_marks ?? 1,
@@ -102,38 +104,70 @@ export class QuestionsService {
   }
 
   async list(query: ListQuestionsDto) {
-    const where: Prisma.QuestionBankQuestionWhereInput = {
-      deletedAt: null,
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.query ? { questionCode: { contains: query.query.trim(), mode: "insensitive" } } : {}),
-      ...(query.question_type || query.difficulty || query.exam_id || query.subject_id || query.topic_id || query.language_code
+    const versionFilters: Prisma.QuestionBankVersionWhereInput = {
+      ...(query.question_type ? { questionType: query.question_type } : {}),
+      ...(query.difficulty ? { difficulty: query.difficulty } : {}),
+      ...(query.cognitive_level ? { cognitiveLevel: query.cognitive_level } : {}),
+      ...(query.source_type ? { sourceType: query.source_type } : {}),
+      ...(query.question_year ? { questionYear: query.question_year } : {}),
+      ...(query.reviewer_id ? { assignedReviewerId: query.reviewer_id } : {}),
+      ...(query.language_code ? { languages: { some: { languageCode: query.language_code } } } : {}),
+      ...(query.tag_ids?.length ? { tagMappings: { some: { tagId: { in: query.tag_ids } } } } : {}),
+      ...(query.exam_id || query.exam_cycle_id || query.subject_id || query.topic_id || query.chapter_id
         ? {
-            versions: {
+            classifications: {
               some: {
-                ...(query.question_type ? { questionType: query.question_type } : {}),
-                ...(query.difficulty ? { difficulty: query.difficulty } : {}),
-                ...(query.language_code ? { languages: { some: { languageCode: query.language_code } } } : {}),
-                ...(query.exam_id || query.subject_id || query.topic_id
-                  ? {
-                      classifications: {
-                        some: {
-                          ...(query.exam_id ? { examId: query.exam_id } : {}),
-                          ...(query.subject_id ? { subjectId: query.subject_id } : {}),
-                          ...(query.topic_id ? { topicId: query.topic_id } : {}),
-                        },
-                      },
-                    }
-                  : {}),
+                ...(query.exam_id ? { examId: query.exam_id } : {}),
+                ...(query.exam_cycle_id ? { examCycleId: query.exam_cycle_id } : {}),
+                ...(query.subject_id ? { subjectId: query.subject_id } : {}),
+                ...(query.topic_id ? { topicId: query.topic_id } : {}),
+                ...(query.chapter_id ? { chapterId: query.chapter_id } : {}),
               },
             },
           }
         : {}),
     };
+    const where: Prisma.QuestionBankQuestionWhereInput = {
+      deletedAt: null,
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.created_by ? { createdBy: query.created_by } : {}),
+      ...(query.created_from || query.created_to
+        ? {
+            createdAt: {
+              ...(query.created_from ? { gte: new Date(query.created_from) } : {}),
+              ...(query.created_to ? { lte: new Date(query.created_to) } : {}),
+            },
+          }
+        : {}),
+      ...(query.updated_from || query.updated_to
+        ? {
+            updatedAt: {
+              ...(query.updated_from ? { gte: new Date(query.updated_from) } : {}),
+              ...(query.updated_to ? { lte: new Date(query.updated_to) } : {}),
+            },
+          }
+        : {}),
+      ...(Object.keys(versionFilters).length ? { versions: { some: versionFilters } } : {}),
+      ...(query.query
+        ? {
+            OR: [
+              { questionCode: { contains: query.query.trim(), mode: "insensitive" } },
+              { versions: { some: { languages: { some: { stem: { path: ["text"], string_contains: query.query.trim() } } } } } },
+            ],
+          }
+        : {}),
+    };
+    const orderBy =
+      query.sort_by === "question_code"
+        ? { questionCode: query.sort_order }
+        : query.sort_by === "created_at"
+          ? { createdAt: query.sort_order }
+          : { updatedAt: query.sort_order };
     const [total, items] = await this.prisma.$transaction([
       this.prisma.questionBankQuestion.count({ where }),
       this.prisma.questionBankQuestion.findMany({
         where,
-        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        orderBy: [orderBy, { id: "desc" }],
         skip: (query.page - 1) * query.limit,
         take: query.limit,
         include: questionDetailInclude,
@@ -161,6 +195,7 @@ export class QuestionsService {
     this.validatePrimaryClassification(dto.classifications);
     await this.taxonomy.validateClassifications(dto.classifications);
     await this.validateReferences(dto);
+    await this.validatePassageParent(dto);
     const data = await this.prisma.$transaction(async (tx) => {
       await tx.questionBankQuestion.update({ where: { id }, data: { updatedBy: actor.id, rowVersion: { increment: 1 } } });
       await tx.questionBankLanguage.deleteMany({ where: { questionVersionId: version.id } });
@@ -175,6 +210,7 @@ export class QuestionsService {
           difficulty: dto.difficulty,
           cognitiveLevel: dto.cognitive_level ?? null,
           sourceType: dto.source_type,
+          passageParentVersionId: dto.passage_parent_version_id ?? null,
           sourceReference: dto.source_reference ?? null,
           questionYear: dto.question_year ?? null,
           defaultMarks: dto.default_marks ?? 1,
@@ -300,6 +336,19 @@ export class QuestionsService {
     return { data: await this.prisma.questionBankUsage.findMany({ where: { questionId: id }, orderBy: { lastReferencedAt: "desc" } }) };
   }
 
+  async passageChildren(id: string) {
+    const question = await this.mustFind(id);
+    const passage = question.versions.find((version) => version.questionType === "PASSAGE_BASED");
+    if (!passage) throw new NotFoundException({ code: "PASSAGE_NOT_FOUND", message: "The question is not a passage." });
+    return {
+      data: await this.prisma.questionBankVersion.findMany({
+        where: { passageParentVersionId: passage.id },
+        include: { question: true, languages: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    };
+  }
+
   private async mustFind(id: string) {
     const question = await this.prisma.questionBankQuestion.findFirst({
       where: { id, deletedAt: null },
@@ -392,6 +441,17 @@ export class QuestionsService {
         throw new UnprocessableEntityException({ code: "QUESTION_INVALID_TAG", message: "Every tag must exist and be active." });
     }
     await Promise.all((dto.media_references ?? []).map((item) => this.media.requireAvailable(item.media_asset_id)));
+  }
+  private async validatePassageParent(dto: CreateQuestionDto) {
+    if (!dto.passage_parent_version_id) {
+      if (dto.question_type === "PASSAGE_BASED") return;
+      return;
+    }
+    const parent = await this.prisma.questionBankVersion.findFirst({
+      where: { id: dto.passage_parent_version_id, questionType: "PASSAGE_BASED" },
+    });
+    if (!parent)
+      throw new UnprocessableEntityException({ code: "INVALID_PASSAGE_PARENT", message: "The passage parent version was not found." });
   }
   private redactAnswers<T extends { versions: { languages: unknown[] }[] }>(question: T) {
     return {

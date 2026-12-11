@@ -369,6 +369,33 @@ export class MediaService {
     };
   }
 
+  /** Internal module-to-module read for validated, private processing jobs such as QBM imports. */
+  async readAvailableBytes(id: string, maxBytes = 20 * 1024 * 1024) {
+    const asset = await this.prisma.mediaAsset.findUnique({ where: { id } });
+    if (!asset || asset.status !== "AVAILABLE")
+      throw new NotFoundException({ code: "media_not_found", message: "The available media asset was not found." });
+    if (Number(asset.fileSizeBytes) > maxBytes)
+      throw new UnprocessableEntityException({
+        code: "media_file_too_large",
+        message: "The import file exceeds the permitted processing limit.",
+      });
+    const { client, bucket } = this.storage();
+    if (!client)
+      throw new ServiceUnavailableException({
+        code: "media_content_unavailable",
+        message: "Local media content is unavailable for import processing.",
+      });
+    try {
+      const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: asset.objectKey }));
+      const bytes = await object.Body?.transformToByteArray();
+      if (!bytes) throw new Error("Empty media stream");
+      return { asset, bytes };
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException || error instanceof UnprocessableEntityException) throw error;
+      throw new ServiceUnavailableException({ code: "media_storage_unavailable", message: "Media storage is temporarily unavailable." });
+    }
+  }
+
   /** Issues a short-lived download URL only after visibility and ownership checks pass. */
   async downloadUrl(actor: InternalPrincipal, id: string) {
     const asset = await this.authorizedAsset(actor, id);

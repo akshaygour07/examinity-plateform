@@ -6,6 +6,7 @@ import { QuestionBankWorkflowModule } from "./workflow/workflow.module";
 import { QuestionAnalyticsModule } from "./analytics/analytics.module";
 import { QuestionBankIntegrationsModule } from "./integrations/integrations.module";
 import { QuestionConsumersModule } from "./consumers/consumers.module";
+import { QuestionBankConfigurationModule } from "./configuration/configuration.module";
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { QuestionConsumersModule } from "./consumers/consumers.module";
     QuestionImportsModule,
     QuestionAnalyticsModule,
     QuestionConsumersModule,
+    QuestionBankConfigurationModule,
   ],
 })
 export class QuestionBankModule {}

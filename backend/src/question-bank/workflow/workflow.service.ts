@@ -3,6 +3,7 @@ import { AuditAction } from "../../audit/audit-actions";
 import { AuditService } from "../../audit/audit.service";
 import type { InternalPrincipal } from "../../auth/auth0.guard";
 import { PrismaService } from "../../database/prisma.service";
+import { M3WorkflowAdapter } from "../integrations/m3-workflow.adapter";
 import {
   ApprovalDto,
   CancelScheduleDto,
@@ -22,15 +23,25 @@ export class QuestionWorkflowService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly m3Workflow: M3WorkflowAdapter,
   ) {}
 
   async submit(questionId: string, dto: SubmitQuestionDto, actor: InternalPrincipal, requestId: string) {
     const version = await this.version(questionId, dto.version_id, ["DRAFT", "CHANGES_REQUESTED"]);
     this.validateSubmittable(version);
+    const workflow = await this.m3Workflow.startWorkflow(version.id, actor.id);
     await this.prisma.$transaction(async (tx) => {
       await tx.questionBankVersion.update({
         where: { id: version.id },
-        data: { status: "SUBMITTED", reviewStatus: "PENDING", approvalStatus: "PENDING", assignedReviewerId: null, updatedBy: actor.id },
+        data: {
+          status: "SUBMITTED",
+          reviewStatus: "PENDING",
+          approvalStatus: "PENDING",
+          assignedReviewerId: null,
+          workflowReferenceId: workflow.id,
+          submittedAt: new Date(),
+          updatedBy: actor.id,
+        },
       });
       await tx.questionBankQuestion.update({
         where: { id: questionId },
@@ -49,7 +60,7 @@ export class QuestionWorkflowService {
         tx,
       );
     });
-    return { data: { question_id: questionId, version_id: version.id, status: "SUBMITTED" } };
+    return { data: { question_id: questionId, version_id: version.id, status: "SUBMITTED", workflow_reference_id: workflow.id } };
   }
 
   async retire(questionId: string, dto: LifecycleReasonDto, actor: InternalPrincipal, requestId: string) {
@@ -374,6 +385,9 @@ export class QuestionWorkflowService {
       this.reviewableVersion(questionId, dto.version_id),
       this.activeUser(dto.reviewer_user_id),
     ]);
+    if (!version.workflowReferenceId)
+      throw new ConflictException({ code: "WORKFLOW_REFERENCE_MISSING", message: "The M3 workflow reference is missing." });
+    await this.m3Workflow.assignReviewer(version.workflowReferenceId, reviewer.id);
     const result = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.questionBankVersion.update({
         where: { id: version.id },
@@ -499,6 +513,11 @@ export class QuestionWorkflowService {
       const review = await tx.questionBankReview.create({
         data: { questionVersionId: version.id, reviewerUserId: actor.id, decision, comments: comments ?? null },
       });
+      if (version.workflowReferenceId)
+        await this.m3Workflow.decision(
+          version.workflowReferenceId,
+          decision === "APPROVE_REVIEW" ? "APPROVED" : (nextStatus as "CHANGES_REQUESTED" | "REJECTED"),
+        );
       await tx.questionBankVersion.update({
         where: { id: version.id },
         data: { status: nextStatus, reviewStatus, assignedReviewerId: actor.id, updatedBy: actor.id },

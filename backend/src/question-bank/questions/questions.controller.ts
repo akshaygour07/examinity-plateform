@@ -46,4 +46,7 @@ export class QuestionsController {
   @Get(":id/usage") @RequirePermissions("question.read") usage(@Param("id", ParseUUIDPipe) id: string) {
     return this.service.usage(id);
   }
+  @Get(":id/passage-children") @RequirePermissions("question.read") passageChildren(@Param("id", ParseUUIDPipe) id: string) {
+    return this.service.passageChildren(id);
+  }
 }

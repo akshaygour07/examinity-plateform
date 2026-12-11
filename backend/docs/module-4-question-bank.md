@@ -1,6 +1,6 @@
 # Module 4: Question Bank Management
 
-This document covers the implemented Module 4 slices: question authoring, versions, language variants, workflow, catalog, imports, and analytics. Downstream-consumer APIs remain separate Module 4 work.
+This document covers the implemented Module 4 slices: question authoring, versions, language variants, M3-backed workflow, catalog, imports, analytics, and downstream consumption.
 
 ## Setup
 
@@ -15,7 +15,7 @@ corepack pnpm client:demo
 
 `corepack pnpm client:demo` starts the local API with the mock identity configuration; do not separately start `pnpm start` or `pnpm start:dev` for this walkthrough.
 
-Import `postman/Examinity-Modules-API.postman_collection.json` together with `postman/Examinity-Module-1.postman_environment.json`. Issue and sync both the Module 1 mock `SUPER_ADMIN` and the regular demo-user tokens, then run the Module 2 examination/syllabus flow to populate the M2 identifiers used below.
+Import `postman/Examinity-Modules-API.postman_collection.json` together with `postman/Examinity-Module-1.postman_environment.json`. Issue and sync both the Module 1 mock `SUPER_ADMIN` and the regular demo-user tokens, then run the Module 2 examination/syllabus flow to populate the M2 identifiers used below. If the Admin-QA source collection is unavailable, the builder produces a standalone Module 4 collection with `baseUrl=http://localhost:4000/api/v1`; set its `apiAccessToken` collection variable to the demo administrator access token before sending protected requests.
 
 Module 4 routes are relative to `http://localhost:4000/api/v1` and require an authenticated administrator with the appropriate `question.*` permission.
 
@@ -67,6 +67,7 @@ PATCH                 /question-bank/questions/:questionId
 POST                  /question-bank/questions/:questionId/duplicate
 DELETE                /question-bank/questions/:questionId
 GET                   /question-bank/questions/:questionId/usage
+GET                   /question-bank/questions/:questionId/passage-children
 ```
 
 `PATCH` requires `expected_row_version`; stale updates return a conflict rather than overwrite newer work. Delete is a soft-delete and is permitted only for a draft. Usage returns an empty stable collection until the later Question Usage submodule starts recording downstream references.
@@ -173,7 +174,16 @@ PATCH|DELETE          /question-bank/tags/:tagId
 
 Tags are normalized case-insensitively. Deleting a tag deactivates it and preserves any historical mapping.
 
-### 10. Bulk imports
+### 10. Question Bank configuration
+
+```text
+GET                   /question-bank/configuration
+PATCH                 /question-bank/configuration
+```
+
+Configuration is controlled through `question.configure`. The supported keys cover languages, option limits, marks rules, duplicate detection, import limits, publication rules, review rules, and search settings.
+
+### 11. Bulk imports
 
 ```text
 GET                   /question-bank/imports/templates
@@ -186,9 +196,9 @@ POST                  /question-bank/imports/:jobId/confirm
 POST                  /question-bank/imports/:jobId/retry
 ```
 
-Import flow: create a job using an available M1 Media asset, format, idempotency key, and staged rows → validate → inspect preview/errors → confirm valid rows as drafts. CSV, XLSX, and JSON are supported job formats.
+Import flow: create a job using an available M1 Media asset, format, and idempotency key → parse CSV, XLSX, or JSON into staging rows → validate → inspect preview/errors → confirm valid rows as drafts. The optional `rows` body remains available for trusted programmatic imports.
 
-### 11. Analytics
+### 12. Analytics
 
 ```text
 GET                   /question-bank/analytics/overview
@@ -204,7 +214,7 @@ GET                   /question-bank/analytics/lifecycle
 
 Analytics is read-only and requires `question.read`. It excludes soft-deleted questions. The exam, subject, topic, type, and difficulty reports count question versions; language reports count language variants; lifecycle reports count questions. Taxonomy reports return Module 2 identifiers because Question Bank stores references rather than copied taxonomy names.
 
-### 12. Downstream question consumption
+### 13. Downstream question consumption
 
 ```text
 GET                   /question-bank/published/questions/:questionId
@@ -219,29 +229,35 @@ These endpoints require `question.consume` and return answer configuration only 
 
 - `M2TaxonomyAdapter` validates active M2 exam, cycle, subject, and topic relationships before a question can be created or updated.
 - `M1MediaAdapter` accepts only available M1 media assets. Question-version media references preserve placement, alternative text, and display order; referenced media cannot be deleted.
-- `M1AuditAdapter` and `M3WorkflowAdapter` define the M1/M3 boundaries used by Question Bank. The M3 adapter remains ready for the required generic external-resource workflow contract.
+- `M1AuditAdapter` and `M3WorkflowAdapter` define the M1/M3 boundaries used by Question Bank. M3 persists `QUESTION_VERSION` external workflow references, reviewer assignment, and review decisions for Question Bank versions.
 - Public Question Bank list, detail, version, and language responses redact answer data. `question.answer.read` is required for the authoring version route; `question.consume` is required for downstream published-version access.
 - Creating a version of a published question establishes a new editable draft version while preserving the prior published version.
 - Question usage registrations prevent deletion of a draft that is actively referenced by a downstream consumer.
 - The `20261208150000_complete_question_bank_client_contract` migration adds working-version, retirement, publication-governance, media-reference, and usage-reference persistence.
+- The `20261210090000_add_m3_external_workflows` migration adds the CMS-owned generic external-workflow records used by Question Bank review submission and decisions.
+
+## Search and filtering
+
+`GET /question-bank/questions` and `GET /question-bank/search` support page/limit plus keyword search across question code and structured stem text. Supported filters include status, type, difficulty, cognitive level, source type, year, exam/cycle/subject/topic/chapter, language, tags, creator, assigned reviewer, created/updated dates, and ascending/descending sorting by updated date, created date, or question code.
 
 ## Current Module 4 API inventory
 
-| Area        | APIs |
-| ----------- | ---: |
-| Questions   |    8 |
-| Search      |    1 |
-| Versions    |    6 |
-| Languages   |    5 |
-| Lifecycle   |    3 |
-| Review      |    7 |
-| Approval    |    3 |
-| Publication |    8 |
-| Catalog     |    8 |
-| Imports     |    9 |
-| Analytics   |    9 |
-| Consumers   |    4 |
-| Total       |   71 |
+| Area          | APIs |
+| ------------- | ---: |
+| Questions     |    9 |
+| Search        |    1 |
+| Versions      |    6 |
+| Languages     |    5 |
+| Lifecycle     |    3 |
+| Review        |    7 |
+| Approval      |    3 |
+| Publication   |    8 |
+| Catalog       |    8 |
+| Configuration |    2 |
+| Imports       |    9 |
+| Analytics     |    9 |
+| Consumers     |    4 |
+| Total         |   74 |
 
 ## Postman variables
 

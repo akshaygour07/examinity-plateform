@@ -1,5 +1,4 @@
 ALTER TABLE question_bank.questions
-  ADD COLUMN IF NOT EXISTS current_published_version_id UUID,
   ADD COLUMN current_working_version_id UUID,
   ADD COLUMN retired_at TIMESTAMPTZ(6),
   ADD COLUMN retired_by UUID,
