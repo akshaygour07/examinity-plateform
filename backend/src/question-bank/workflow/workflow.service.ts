@@ -18,6 +18,7 @@ import { AssignReviewerDto, ClaimReviewDto, ReviewActionDto, ReviewDecisionDto }
 
 type ReviewDecision = ReviewDecisionDto["decision"];
 
+/** Coordinates question-specific review, approval, publication, and lifecycle state. */
 @Injectable()
 export class QuestionWorkflowService {
   constructor(
@@ -26,6 +27,7 @@ export class QuestionWorkflowService {
     private readonly m3Workflow: M3WorkflowAdapter,
   ) {}
 
+  /** Starts the shared M3 workflow after verifying the draft is ready for review. */
   async submit(questionId: string, dto: SubmitQuestionDto, actor: InternalPrincipal, requestId: string) {
     const version = await this.version(questionId, dto.version_id, ["DRAFT", "CHANGES_REQUESTED"]);
     this.validateSubmittable(version);
@@ -149,6 +151,7 @@ export class QuestionWorkflowService {
     };
   }
 
+  /** Records an approval decision while preventing authors from approving their own work. */
   async approve(questionId: string, dto: ApprovalDto, actor: InternalPrincipal, requestId: string) {
     const version = await this.approvableVersion(questionId, dto.version_id);
     if (version.createdBy === actor.id)
@@ -234,6 +237,7 @@ export class QuestionWorkflowService {
     };
   }
 
+  /** Publishes an approved immutable version as the question's current published version. */
   async publish(questionId: string, dto: PublishQuestionDto, actor: InternalPrincipal, requestId: string) {
     const version = await this.publishableVersion(questionId, dto.version_id);
     await this.ensureNoActivePublication(questionId);

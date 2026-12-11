@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service";
 
+/** Aggregates question-bank volume, lifecycle, and quality indicators. */
 @Injectable()
 export class QuestionAnalyticsService {
   constructor(private readonly prisma: PrismaService) {}

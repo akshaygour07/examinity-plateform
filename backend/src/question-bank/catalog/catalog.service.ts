@@ -6,6 +6,7 @@ import { DIFFICULTY_LEVELS } from "../common/enums/difficulty-level.enum";
 import { QUESTION_TYPES } from "../common/enums/question-type.enum";
 import { CreateTagDto, ListTagsDto, UpdateTagDto } from "./dto/catalog.dto";
 
+/** Manages question tags and provides the supported question catalogues. */
 @Injectable()
 export class QuestionCatalogService {
   constructor(

@@ -4,6 +4,7 @@ import { RegisterQuestionUsageDto } from "./consumers.dto";
 
 const include = { languages: true, classifications: true, mediaReferences: true };
 
+/** Resolves published question versions and tracks downstream product usage. */
 @Injectable()
 export class QuestionConsumersService {
   constructor(private readonly prisma: PrismaService) {}

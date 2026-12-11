@@ -39,6 +39,7 @@ export class WorkflowService {
           ? "APPROVAL"
           : undefined;
     return this.prisma.$transaction(async (tx) => {
+      const submittedAt = new Date();
       const status =
         firstTask === "REVIEW"
           ? "IN_REVIEW"
@@ -47,9 +48,13 @@ export class WorkflowService {
             : firstTask === "APPROVAL"
               ? "PENDING_APPROVAL"
               : "APPROVED";
-      await tx.cmsContentRevision.update({ where: { id: revisionId }, data: { status, submittedAt: new Date() } });
-      const workflow = await tx.cmsWorkflowInstance.create({
-        data: { revisionId, state: firstTask ?? "APPROVED", submittedByUserId: actor.id },
+      await tx.cmsContentRevision.update({ where: { id: revisionId }, data: { status, submittedAt } });
+      // A revision keeps one workflow instance across change requests and resubmissions.
+      // Reuse it so a second submit does not violate the unique revision_id constraint.
+      const workflow = await tx.cmsWorkflowInstance.upsert({
+        where: { revisionId },
+        create: { revisionId, state: firstTask ?? "APPROVED", submittedByUserId: actor.id, submittedAt },
+        update: { state: firstTask ?? "APPROVED", submittedByUserId: actor.id, submittedAt },
       });
       const task = firstTask
         ? await tx.cmsWorkflowTask.create({ data: { workflowInstanceId: workflow.id, taskType: firstTask, status: "OPEN" } })

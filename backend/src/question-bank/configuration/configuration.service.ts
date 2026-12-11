@@ -15,6 +15,7 @@ const defaults: Record<string, Record<string, unknown>> = {
   "qbm.search_settings": { default_page_size: 25, maximum_page_size: 100 },
 };
 
+/** Reads and updates QBM settings through the shared platform configuration store. */
 @Injectable()
 export class QuestionBankConfigurationService {
   constructor(private readonly prisma: PrismaService) {}

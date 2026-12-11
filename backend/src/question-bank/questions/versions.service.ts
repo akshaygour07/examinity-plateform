@@ -6,6 +6,7 @@ import { CreateVersionDto } from "./dto/questions.dto";
 
 const include = { languages: true, classifications: true, tagMappings: true, mediaReferences: true };
 
+/** Provides immutable question version history, comparison, and authoring access. */
 @Injectable()
 export class VersionsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -20,6 +21,7 @@ export class VersionsService {
   async authoring(questionId: string, versionId: string) {
     return { data: await this.version(questionId, versionId) };
   }
+  /** Copies a selected version into a new draft version for continued authoring. */
   async create(questionId: string, dto: CreateVersionDto, actor: InternalPrincipal) {
     await this.question(questionId);
     const source = dto.source_version_id

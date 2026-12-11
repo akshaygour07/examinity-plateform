@@ -17,6 +17,7 @@ const questionDetailInclude = {
   },
 };
 
+/** Owns question authoring, validation, search, and version-backed persistence. */
 @Injectable()
 export class QuestionsService {
   constructor(
@@ -26,6 +27,7 @@ export class QuestionsService {
     private readonly media: M1MediaAdapter,
   ) {}
 
+  /** Validates and persists a new draft question and its first immutable version. */
   async create(dto: CreateQuestionDto, actor: InternalPrincipal, requestId: string) {
     this.validateQuestion(dto);
     this.validatePrimaryClassification(dto.classifications);
@@ -103,6 +105,7 @@ export class QuestionsService {
     };
   }
 
+  /** Returns filtered question records with answer keys removed from authoring content. */
   async list(query: ListQuestionsDto) {
     const versionFilters: Prisma.QuestionBankVersionWhereInput = {
       ...(query.question_type ? { questionType: query.question_type } : {}),
@@ -179,10 +182,12 @@ export class QuestionsService {
     };
   }
 
+  /** Returns a question detail view with answer keys redacted. */
   async get(id: string) {
     return { data: this.redactAnswers(await this.mustFind(id)) };
   }
 
+  /** Replaces the current draft content using optimistic row-version concurrency. */
   async update(id: string, dto: UpdateQuestionDto, actor: InternalPrincipal, requestId: string) {
     const current = await this.mustFind(id);
     const version = current.versions.find((item) => item.status === "DRAFT");
@@ -367,6 +372,7 @@ export class QuestionsService {
       solution: item.solution as Prisma.InputJsonValue | undefined,
     };
   }
+  /** Enforces language and question-type answer invariants before persistence. */
   private validateQuestion(dto: CreateQuestionDto) {
     if (!dto.languages.some((language) => language.language_code === dto.primary_language))
       throw new UnprocessableEntityException({
@@ -402,8 +408,10 @@ export class QuestionsService {
     if (["MCQ_SINGLE", "MCQ_MULTIPLE", "ASSERTION_REASON"].includes(type)) {
       if ((type === "MCQ_SINGLE" || type === "ASSERTION_REASON") && correct.length !== 1)
         throw new UnprocessableEntityException({ code: "INVALID_QUESTION_ANSWER", message: "Exactly one correct option is required." });
-      if (type === "MCQ_MULTIPLE" && !correct.length)
-        throw new UnprocessableEntityException({ code: "INVALID_QUESTION_ANSWER", message: "At least one correct option is required." });
+      if (type === "MCQ_MULTIPLE" && correct.length < 2)
+        throw new UnprocessableEntityException({ code: "INVALID_QUESTION_ANSWER", message: "At least two correct options are required." });
+      if (new Set(correct).size !== correct.length)
+        throw new UnprocessableEntityException({ code: "INVALID_QUESTION_ANSWER", message: "Correct option keys must be unique." });
       if (correct.some((key) => !keys.includes(key)))
         throw new UnprocessableEntityException({
           code: "INVALID_QUESTION_ANSWER",
